@@ -1,0 +1,53 @@
+# Joint stiffness (N m/rad) and damping (N m s/rad) of dummy.urdf, scene format v1
+# sidecar. Rest angles are the URDF zero pose (the seated posture). Sources: README.md.
+defaults:
+  damping: 0.5
+joints:
+  lumbar_lower:
+    stiffness: 400.0
+    damping: 5.0
+    rest: 0.0
+  lumbar_upper:
+    stiffness: 400.0
+    damping: 5.0
+    rest: 0.0
+  neck_lower:
+    stiffness: 30.0
+    damping: 1.0
+    rest: 0.0
+  neck_upper:
+    stiffness: 30.0
+    damping: 1.0
+    rest: 0.0
+  shoulder_l:
+    stiffness: 10.0
+    damping: 1.0
+    rest: 0.0
+  elbow_l:
+    stiffness: 5.0
+    damping: 0.5
+    rest: 0.0
+  hip_l:
+    stiffness: 20.0
+    damping: 2.0
+    rest: 0.0
+  knee_l:
+    stiffness: 15.0
+    damping: 1.0
+    rest: 0.0
+  shoulder_r:
+    stiffness: 10.0
+    damping: 1.0
+    rest: 0.0
+  elbow_r:
+    stiffness: 5.0
+    damping: 0.5
+    rest: 0.0
+  hip_r:
+    stiffness: 20.0
+    damping: 2.0
+    rest: 0.0
+  knee_r:
+    stiffness: 15.0
+    damping: 1.0
+    rest: 0.0

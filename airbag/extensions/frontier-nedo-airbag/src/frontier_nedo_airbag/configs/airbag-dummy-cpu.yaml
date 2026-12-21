@@ -1,0 +1,36 @@
+# CPU smoke variant of airbag-dummy.yaml: a coarse cushion (cells 8), short horizons, a few
+# hundred steps. It checks the pipeline (loss falls, nothing explodes); the model it gives is
+# not for use. The full configuration is airbag-dummy.yaml.
+task: learned_solver
+name: airbag-dummy-cpu
+description: Driver airbag and a belted, seated occupant dummy; CPU smoke training. The cover's opening motion is prescribed; the cushion is solved from ignition.
+solver: {name: nedo, params: {width: 96, depth: 1, history: 1}}
+scenarios:
+  - {name: airbag/dummy, weight: 1.0, params: {substeps: 4, cells: 8, steps: 40}}
+train:
+  steps: 300
+  batch_size: 2
+  pool_size: 4
+  lr: 3.0e-4
+  warmup_steps: 30
+  iteration_budgets: [10, 15]
+  horizons: [1, 2, 4, 8, 16]
+  horizon_unlock_steps: 40
+  horizon_max_active: 4
+  curriculum_steps: 100
+  device: cpu
+  log_every: 10
+  eval_every: 1000000000
+  save_every: 100
+  max_minutes: 60
+  out_dir: runs/learned-solver/airbag-dummy-cpu
+eval:
+  cases:
+    - name: nominal
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: 0.0, belt_load_limit: 4500.0, chest_stiffness_scale: 1.0, cells: 8, substeps: 4, steps: 4}
+      steps: 16
+      iterations: 15
+      fallback: 0.05
+      tolerance: 2.0e-3
+logging: {project: Airbag deployment screening}

@@ -1,0 +1,49 @@
+[project]
+name = "frontier-nedo-airbag"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Driver airbag deployment and occupant soft-tissue contact problems for the Neural Deformation Optimizer (frontier-nedo)"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+# The Frontier SDK (`frontier.solvers`) comes with the Frontier runtime this extension is
+# installed into; it is not declared here because the name `frontier` on PyPI belongs to an
+# unrelated project. `python -m frontier_plugins` checks the API range below before loading.
+dependencies = [
+  "frontier-nedo>=0.1,<0.2",
+  "frontier-plugins>=1,<2",
+  "numpy>=1.26",
+  "pyyaml>=6",
+  "scipy>=1.11",
+  "torch>=2.4",
+]
+
+[project.optional-dependencies]
+# airbag/dummy: the seated occupant loads as an articulation through NVIDIA Newton, the
+# seat and steering-wheel scene meshes through trimesh (what the SDK's `geometry` extra holds;
+# the SDK itself is not declared, see above)
+occupant = ["frontier-nedo[articulated]>=0.1,<0.2", "trimesh>=4.5"]
+
+[project.urls]
+Source = "https://github.com/DimensionLab/frontier-nedo-experiments/tree/main/airbag/extensions/frontier-nedo-airbag"
+
+[project.entry-points."frontier.plugins"]
+frontier-nedo-airbag = "frontier_nedo_airbag"
+
+[project.entry-points."frontier.problems"]
+airbag = "frontier_nedo_airbag.scenarios:PROBLEMS"
+
+[project.entry-points."frontier.examples"]
+airbag = "frontier_nedo_airbag.examples:examples"
+
+[build-system]
+requires = ["uv_build>=0.8.9,<0.9.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "SIM", "I"]
+
+[tool.pytest.ini_options]
+markers = ["slow: takes tens of seconds on a CPU"]

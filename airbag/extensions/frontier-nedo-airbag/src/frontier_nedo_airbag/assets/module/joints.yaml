@@ -1,0 +1,4 @@
+# Cover hinges of module.urdf (scene format v1 sidecar): a thin plastic hinge.
+defaults:
+  stiffness: 0.5
+  damping: 0.02
