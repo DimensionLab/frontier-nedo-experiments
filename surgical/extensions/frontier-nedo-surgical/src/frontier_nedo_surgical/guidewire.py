@@ -296,13 +296,16 @@ class FramedRod:
         hub_axis: tuple[float, float, float] = (1.0, 0.0, 0.0),
         hub_up: tuple[float, float, float] = (0.0, 0.0, 1.0),
     ) -> None:
-        self.chain, self.ghosts = chain, ghosts
         self.ea, self.ei, self.gj, self.arm = ea, ei, gj, arm
-        rest = scene.rest.double()
+        # the rest state in float64 on the CPU (Apple's MPS has no float64); `_constants`
+        # converts it to the working dtype and device
+        self.chain, self.ghosts = chain.cpu(), ghosts.cpu()
+        rest = scene.rest.detach().cpu().double()
         self.length0 = self._edges(rest).norm(dim=-1)
         self.voronoi = 0.5 * (self.length0[:-1] + self.length0[1:])
         self.kappa0 = self._material_curvature(rest)
         self.twist0 = self._twist(rest)
+        self.chain, self.ghosts = chain, ghosts
         self.hub_axis = torch.tensor(hub_axis, dtype=torch.float64)
         self.hub_up = torch.tensor(hub_up, dtype=torch.float64)
         # a ghost holds its frame direction by springs as stiff as the twist it carries
