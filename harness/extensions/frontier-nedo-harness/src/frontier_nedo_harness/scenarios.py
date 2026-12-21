@@ -14,6 +14,7 @@ vehicle.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any, TypedDict
 
 import torch
@@ -52,6 +53,22 @@ def _common(params: dict[str, Any], gen: torch.Generator) -> _Common:
         "gap_ratio": float(params.get("gap_ratio", 1.0)),
         "contact_stiffness_scale": float(params.get("contact_stiffness_scale", 1.0)),
     }
+
+
+def open_hold_close(period: float, delay: float, hold: float) -> Callable[[float], float]:
+    """0 -> 1 over half a period after ``delay``, held at 1 for ``hold``, back to 0 over half a
+    period, with zero rate at each turn; ``cycle(period)`` when both are zero."""
+    rise = cycle(period)
+
+    def profile(t: float) -> float:
+        t -= delay
+        if t <= period / 2:
+            return rise(t)
+        if t <= period / 2 + hold:
+            return 1.0
+        return rise(t - hold)
+
+    return profile
 
 
 def _steps(params: dict[str, Any], period: float, dt: float) -> int:
@@ -154,6 +171,8 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
 
     Parameters: ``diameter``, ``slack`` (length over the closed-door distance),
     ``open_angle``, ``period`` (s), ``door_clip`` (distance of the door clip from the hinge).
+    ``delay`` (s, default 0) keeps the door closed first and ``hold`` (s, default 0) keeps it
+    open between opening and closing, which each take half a ``period``.
     """
     d = pick(params, "diameter", gen, 0.008, 0.016)
     sec = bundle(d, effective_modulus=pick(params, "modulus", gen, 1e6, 5e6, log=True))
@@ -162,7 +181,10 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
     opening = pick(params, "open_angle", gen, 0.8, 1.25)
     period = pick(params, "period", gen, 1.5, 3.0)
     dt = float(params.get("dt", 1 / 120))
-    door = hinge((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), lambda t: opening * cycle(period)(t))
+    delay = float(params.get("delay", 0.0))
+    hold = float(params.get("hold", 0.0))
+    profile = open_hold_close(period, delay, hold)
+    door = hinge((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), lambda t: opening * profile(t))
     z = 0.6
     clip_x = pick(params, "door_clip", gen, 0.1, 0.16)
     a, q = vec((-0.16, 0.02, z)), vec((clip_x + 0.08, 0.02, z))
@@ -185,7 +207,7 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
         obstacles,
         dev=dev,
         dt=dt,
-        steps=_steps(params, period, dt),
+        steps=_steps(params, delay + period + hold, dt),
         meta={"description": "door hinge sweep", "period": period, "open_angle": opening},
         **_common(params, gen),
     )
