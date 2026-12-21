@@ -201,7 +201,7 @@ learned step 0.317 mm. The probe and its surface samples now take their own desi
 (reference) and +0.257 mm (learned, 5 iterations, no fallback), surface penetration 0.16 mm,
 contact force 1.49 N, residual ratio 0.118. The eval config and the browser export use 2.0 N.
 
-**Browser (WebGPU), Claude desktop browser pane (Chromium), 300 steps back to back:**
+**Browser (WebGPU), Chromium, 300 steps back to back:**
 
 | Vertices | Median ms/step | p90 | Steps/s | Smallest contact distance |
 |---|---|---|---|---|
