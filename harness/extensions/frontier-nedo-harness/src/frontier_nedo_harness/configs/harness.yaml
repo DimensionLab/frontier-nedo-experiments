@@ -6,79 +6,105 @@ name: harness
 description: >-
   Wire bundles, branched harnesses and coolant hoses with clips, ties and connectors, against
   fixed walls and moving parts (door hinge, seat track, engine roll, connector insertion).
-solver: {name: nedo, params: {width: 96, depth: 1, history: 1}}
+# two graph blocks per iteration with voxel and whole-body pooling (the NeDO defaults)
+solver: {name: nedo, params: {width: 96, history: 1}}
+# Every harness scenario meets obstacles with Ando's cubic barrier one cable radius wide, as the
+# examples and films run them. Door-hold episodes: the door waits, opens, stays open and
+# closes over up to 1200 steps (10 s), and the episode program adds slow ramps and loads held
+# from a random time, which long rollouts meet and short episodes miss.
 scenarios:
-  - {name: harness/harness_route, weight: 2.0}
-  - {name: harness/harness_route, weight: 1.0, params: {quasi_static: true, dt: 0.05}}
-  - {name: harness/harness_door, weight: 1.5}
-  - {name: harness/harness_seat, weight: 1.5}
-  - {name: harness/hose_engine, weight: 1.0}
-  - {name: harness/harness_insertion, weight: 1.0}
+  - {name: harness/harness_route, weight: 2.0, params: {contact: cubic, gap_ratio: 1.0}}
+  - {name: harness/harness_route, weight: 1.0, params: {quasi_static: true, dt: 0.05, contact: cubic, gap_ratio: 1.0}}
+  - {name: harness/harness_door, weight: 1.0, params: {contact: cubic, gap_ratio: 1.0, episode: {slow: [1, 3], hold: 0.5, steps: [150, 1200]}}}
+  - {name: harness/harness_door, weight: 2.0, params: {contact: cubic, gap_ratio: 1.0, delay: [0.0, 1.0], hold: [1.0, 5.0], steps: 1200}}
+  - {name: harness/harness_seat, weight: 1.5, params: {contact: cubic, gap_ratio: 1.0}}
+  - {name: harness/hose_engine, weight: 1.0, params: {contact: cubic, gap_ratio: 1.0}}
+  - {name: harness/harness_insertion, weight: 1.0, params: {contact: cubic, gap_ratio: 1.0}}
   - {name: nedo/cable_hang, weight: 0.5}
 train:
-  steps: 40000
+  steps: 20000
   batch_size: 8
-  pool_size: 16
+  pool_size: 8
   lr: 3.0e-4
   warmup_steps: 500
-  iteration_budgets: [10, 20, 30]
-  horizons: [1, 2, 4, 8, 16, 32, 64, 128]
-  horizon_unlock_steps: 2000
+  iteration_budgets: [10, 20, 40]
+  horizons: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1200]
+  horizon_unlock_steps: 1000
+  horizon_max_active: 8
   curriculum_steps: 4000
-  eval_every: 5000
+  eval_every: 1000000
   save_every: 2500
-  max_minutes: 170
+  max_minutes: 90
   out_dir: runs/learned-solver/harness
 # fallback: hand a step to L-BFGS when the learned updates leave more than this share of the
-# start residual; tolerance: a step holds within this distance (m) of the converged step
+# start residual; tolerance: a step holds within this distance (m) of the converged step.
+# door-1200 is the film: the door waits 0.5 s, opens over 1.25 s, stays open 4.5 s, closes and
+# rests, 1200 steps on learned updates only (no fallback), each step balanced to
+# acceptance_ratio of its load in float64 state, against the float64 reference trajectory.
 eval:
   cases:
+    - name: door-1200
+      scenario: harness/harness_door
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.5, delay: 0.5, hold: 4.5, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0, steps: 1200}
+      steps: 1200
+      iterations: 10
+      max_iterations: 300
+      acceptance: force
+      acceptance_ratio: 1.0e-4
+      precise: true
+      reference: false
+      baseline: false
+      compare: true
+    - name: door-1200-loose
+      scenario: harness/harness_door
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.5, delay: 0.5, hold: 4.5, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0, steps: 1200}
+      steps: 1200
+      iterations: 10
+      max_iterations: 300
+      acceptance: force
+      acceptance_ratio: 1.0e-3
+      precise: true
+      reference: false
+      baseline: false
+      compare: true
     - name: route-dynamic
       scenario: harness/harness_route
-      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.015, slack: 1.04, clip1: 0.33, clip2: 0.62, droop: 0.4, breakout: 0.82, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4}
-      steps: 120
-      iterations: 10
-      fallback: 0.25
-      tolerance: 1.0e-3
-    # the same route with Ando's cubic barrier on the obstacles instead of the 1e7 penalty
-    - name: route-dynamic-cubic
-      scenario: harness/harness_route
-      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.015, slack: 1.04, clip1: 0.33, clip2: 0.62, droop: 0.4, breakout: 0.82, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic}
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.015, slack: 1.04, clip1: 0.33, clip2: 0.62, droop: 0.4, breakout: 0.82, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0}
       steps: 120
       iterations: 10
       fallback: 0.25
       tolerance: 1.0e-3
     - name: route-quasi-static
       scenario: harness/harness_route
-      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.015, slack: 1.04, clip1: 0.33, clip2: 0.62, droop: 0.4, breakout: 0.82, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, quasi_static: true, dt: 0.05}
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.015, slack: 1.04, clip1: 0.33, clip2: 0.62, droop: 0.4, breakout: 0.82, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, quasi_static: true, dt: 0.05, contact: cubic, gap_ratio: 1.0}
       steps: 60
       iterations: 20
       fallback: 0.25
       tolerance: 1.0e-3
     - name: door-hinge-sweep
       scenario: harness/harness_door
-      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.0, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4}
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.0, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0}
       steps: 240
       iterations: 10
       fallback: 0.25
       tolerance: 1.0e-3
     - name: seat-track-slide
       scenario: harness/harness_seat
-      params: {diameter: 0.009, modulus: 2.0e6, spacing: 0.015, length: 0.58, travel: 0.12, period: 2.0, contact_stiffness: 1.0e7, friction: 0.4}
+      params: {diameter: 0.009, modulus: 2.0e6, spacing: 0.015, length: 0.58, travel: 0.12, period: 2.0, contact_stiffness: 1.0e7, friction: 0.4, contact: cubic, gap_ratio: 1.0}
       steps: 240
       iterations: 10
       fallback: 0.25
       tolerance: 1.0e-3
     - name: hose-engine-roll
       scenario: harness/hose_engine
-      params: {outer_diameter: 0.032, wall: 0.004, modulus: 8.0e6, spacing: 0.02, slack: 1.2, roll: 0.1, period: 1.5, contact_stiffness: 1.0e7, friction: 0.4}
+      params: {outer_diameter: 0.032, wall: 0.004, modulus: 8.0e6, spacing: 0.02, slack: 1.2, roll: 0.1, period: 1.5, contact_stiffness: 1.0e7, friction: 0.4, contact: cubic, gap_ratio: 1.0}
       steps: 180
       iterations: 10
       fallback: 0.25
       tolerance: 1.0e-3
     - name: connector-insertion
       scenario: harness/harness_insertion
-      params: {diameter: 0.01, modulus: 2.0e6, spacing: 0.015, slot: 0.03, offset: 0.18, period: 2.0, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4}
+      params: {diameter: 0.01, modulus: 2.0e6, spacing: 0.015, slot: 0.03, offset: 0.18, period: 2.0, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0}
       steps: 240
       iterations: 10
       fallback: 0.25

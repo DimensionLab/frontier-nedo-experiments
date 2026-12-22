@@ -47,7 +47,9 @@ points and ``slack`` starts as a parabola of that length ratio bulging along ``s
 otherwise the polyline is the cable as routed (its length is the cable length). A branch
 starts at the vertex of ``branch_of`` nearest to its first point (``"*"``: of the
 nearest cable defined before it). ``motion`` profiles:
-``cycle`` (0 -> 1 -> 0, eased), ``sine`` (0 -> +1 -> -1 -> 0), ``ramp`` (0 -> 1, eased).
+``cycle`` (0 -> 1 -> 0, eased), ``sine`` (0 -> +1 -> -1 -> 0), ``ramp`` (0 -> 1, eased);
+``delay`` (s) holds a motion at its start first and ``hold`` (s) holds a ``cycle`` at 1 between
+its halves.
 
 **Centre-line CSV** (``*.csv``, as exported from a STEP harness model): one row per point,
 header ``kind,name,x,y,z`` with optional ``ax,ay,az`` (clip axis) and ``section``.
@@ -137,12 +139,35 @@ def read_centerlines_csv(path: str | Path) -> dict[str, Any]:
     return {"cables": list(cables.values()), "clips": clips}
 
 
-def _profile(kind: str, period: float) -> Callable[[float], float]:
+def open_hold_close(period: float, delay: float, hold: float) -> Callable[[float], float]:
+    """0 -> 1 over half a period after ``delay``, held at 1 for ``hold``, back to 0 over half a
+    period, with zero rate at each turn; ``cycle(period)`` when both are zero."""
+    rise = cycle(period)
+
+    def profile(t: float) -> float:
+        t -= delay
+        if t <= period / 2:
+            return rise(t)
+        if t <= period / 2 + hold:
+            return 1.0
+        return rise(t - hold)
+
+    return profile
+
+
+def motion_profile(
+    kind: str, period: float, delay: float = 0.0, hold: float = 0.0
+) -> Callable[[float], float]:
+    """The 0..1 schedule of a motion: ``cycle``, ``sine`` or ``ramp`` over ``period`` (s),
+    starting after ``delay`` (s); a ``cycle`` stays at 1 for ``hold`` (s) at its turn."""
+    if hold and kind != "cycle":
+        raise ValueError(f"hold applies to the cycle profile, not {kind!r}")
+
     def clamp(t: float) -> float:
-        return min(max(t / period, 0.0), 1.0)
+        return min(max((t - delay) / period, 0.0), 1.0)
 
     if kind == "cycle":
-        return cycle(period)
+        return open_hold_close(period, delay, hold)
     if kind == "sine":
         return lambda t: math.sin(2.0 * math.pi * clamp(t))
     if kind == "ramp":
@@ -151,7 +176,12 @@ def _profile(kind: str, period: float) -> Callable[[float], float]:
 
 
 def _motion(spec: dict[str, Any], scale: float) -> RigidMotion:
-    profile = _profile(str(spec.get("profile", "cycle")), float(spec.get("period", 1.0)))
+    profile = motion_profile(
+        str(spec.get("profile", "cycle")),
+        float(spec.get("period", 1.0)),
+        float(spec.get("delay", 0.0)),
+        float(spec.get("hold", 0.0)),
+    )
     kind = spec["type"]
     if kind == "hinge":
         amplitude = (

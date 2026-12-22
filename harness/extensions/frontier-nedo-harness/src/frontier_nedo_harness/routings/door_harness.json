@@ -71,7 +71,7 @@
       "profile": "cycle"
     }
   },
-  "contact": { "stiffness": 1.0e7, "friction": 0.4 },
+  "contact": { "stiffness": 1.0e7, "friction": 0.4, "kind": "cubic", "gap_ratio": 1.0 },
   "clip_stiffness": 2.0e4,
   "simulation": { "dt": 0.008333333, "steps": 240, "spacing": 12 }
 }

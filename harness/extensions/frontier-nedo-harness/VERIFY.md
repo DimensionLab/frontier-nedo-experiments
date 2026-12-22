@@ -26,12 +26,69 @@ The command writes, per case:
   run page shows (3D viewer, timeline, signals; `error_to_reference_mm` as a field). This
   needs `frontier_train`.
 
+## The shipped model
+
+| | |
+|---|---|
+| Checkpoint | `best.pt` of Frontier run `harness-1222-194147` (`01a29f11-486a-77e7-a1fe-0024cc58dd29`), sha256 `82f318e81160164f7f605d01462fa98d92a7709462905a01ce637b2d12e23fc4` |
+| Model | NeDO learned optimizer, width 96, two graph blocks per iteration with voxel and whole-body pooling, history 1; 234,532 parameters |
+| Training | 20,000 steps, one RTX PRO 4500 Blackwell (CUDA) through Frontier managed cloud, energy only (no data) |
+| Training scenarios (weight) | `harness_route` (2.0), `harness_route` quasi-static, dt 0.05 (1.0), `harness_door` with slow ramps and held loads up to 1200 steps (1.0), `harness_door` with `delay` 0 to 1 s and `hold` 1 to 5 s over 1200 steps (2.0), `harness_seat` (1.5), `hose_engine` (1.0), `harness_insertion` (1.0), `nedo/cable_hang` (0.5); Ando's cubic barrier, `gap_ratio` 1, in every harness scenario |
+| Training config | `configs/harness.yaml` |
+
+### door-1200: the film, learned updates only
+
+1200 steps at 1/120 s: the door waits 0.5 s, opens 1.2 rad over 1.25 s, stays open 4.5 s,
+closes over 1.25 s and rests 2.5 s. Every step: learned updates only (no fallback), at least
+10, then until the residual is at most 1e-4 of the step's load scale (force balance), at
+most 300; state in float64. Error: the largest vertex distance from the float64 reference
+trajectory (L-BFGS to 1e-7 of each step's start residual), per frame; max, p90 over the
+frames and the last frame.
+
+| Device | Steps passing force balance | Fallback | Error max / p90 / final (mm) | Updates per step mean / max | ms per step |
+|---|---|---|---|---|---|
+| RTX PRO 4500 Blackwell (training run) | 100 % | 0 % | 0.21 / – / 0.013 | 48 / 193 | 673 |
+| Apple M1 Max CPU | 97.1 % (35 steps stop at the 300-update cap) | 0 % | 0.37 / 0.12 / 0.080 | 107 / 300 | 1112 |
+
+The GPU run's evaluation predates the p90 metric. On the CPU the network's float32 updates
+need about twice the updates per step; the 35 steps that stop at the cap stay learned and
+stay within the bound.
+
+The error floor of the acceptance ratio, measured with L-BFGS in place of the network
+(each step solved to the ratio, first 240 steps): ratio 1e-3 gives 0.87 mm max and 0.37 mm
+p90; ratio 5e-3 already gives 1.2 mm after 30 steps. The 1 mm bound needs 1e-4.
+
+### Other cases, the shipped model
+
+Measured in the training run on its GPU, fixed updates per step, no fallback, cubic barrier.
+Error is the RMS vertex distance to the Newton step from the same state (mm).
+
+| Case | Steps | Updates per step | Error RMS p50 / p90 / max (mm) | L-BFGS same updates, RMS p50 (mm) | Residual ratio p50 / p90 | ms per step (GPU) |
+|---|---|---|---|---|---|---|
+| route-dynamic | 120 | 10 | 0.48 / 0.68 / 1.11 | 0.73 | 0.135 / 0.206 | 228 |
+| route-quasi-static | 60 | 20 | 1.28 / 3.23 / 10.62 | 4.20 | 0.004 / 0.007 | 471 |
+| door-hinge-sweep | 240 | 10 | 1.66 / 2.22 / 3.34 | 1.79 | 0.119 / 0.215 | 162 |
+| seat-track-slide | 240 | 10 | 0.79 / 1.17 / 2.29 | 0.96 | 0.280 / 0.466 | 150 |
+| hose-engine-roll | 180 | 10 | 0.41 / 0.72 / 7.96 | 0.76 | 0.143 / 0.360 | 140 |
+| connector-insertion | 240 | 10 | 0.03 / 13.24 / 21.45 | 0.59 | 0.006 / 0.958 | 157 |
+
+Without a fallback, ten fixed updates are closer to the Newton step than L-BFGS with the same
+updates (p50) in every case. connector-insertion is not solved at ten updates once the
+connector enters the slot (residual ratio p90 0.96, error p90 13 mm; the previous model
+handed 29 % of its steps to L-BFGS there). Run it with force-balanced adaptive updates as in
+door-1200, or with the fallback.
+
+## The previous model (penalty contact)
+
+The sections below were measured with the previous model (`ls-harness-v1f`, PR #142, depth
+1, no pooling, trained on penalty contact).
+
 Machine: Apple M1 Max, CPU, one thread per process, six cases in parallel, with a system
 load average near 150 from other work. Compare times within one case only. Source:
 `main` at e9895723. It has a newer `frontier-nedo` (rod Newton, contact) than the PR #151
 run, so these numbers replace that run's accuracy table.
 
-## Model lineage
+### Its lineage
 
 | | |
 |---|---|
