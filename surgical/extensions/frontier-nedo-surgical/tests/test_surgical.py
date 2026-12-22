@@ -58,7 +58,7 @@ WIRE = {
 
 def solver(seed: int = 0) -> NeDO:
     torch.manual_seed(seed)
-    s = NeDO()
+    s = NeDO(depth=1, pool=False)  # the network the fused organ step supports
     # a non-trivial (untrained) direction head, so the update is not zero
     head = s.net.direction_head[-1]
     assert isinstance(head, torch.nn.Linear)
@@ -470,3 +470,51 @@ def test_shipped_guidewire_model_exports_and_converges(tmp_path) -> None:
     ratios = [runner.step()["residual_ratio"] for _ in range(12)]
     assert sorted(ratios)[len(ratios) // 2] <= 1e-2, ratios
     assert max(ratios) <= 5e-2, ratios
+
+
+def test_guidewire_insertion_stops_at_max_insertion() -> None:
+    # 600 steps at 50 mm/s would push the hub 0.5 m: it holds at max_insertion instead
+    problem = build(
+        "surgical/guidewire_insertion",
+        {**GUIDE_EVAL, "speed": 0.05, "steps": 600, "max_insertion": 0.07},
+    )
+    assert problem.pinned_targets is not None
+    hub0 = problem.pinned_targets(0.0)[:, 0]
+    for t in (2.0, 5.0, 10.0):
+        assert torch.allclose(problem.pinned_targets(t)[:, 0] - hub0, torch.tensor(0.07))
+    # the 90-step example case is unchanged (56 mm at 40 mm/s)
+    short = build("surgical/guidewire_insertion", {**GUIDE_EVAL, "steps": 90})
+    assert short.pinned_targets is not None
+    moved = float((short.pinned_targets(1.5) - short.pinned_targets(0.0))[0, 0])
+    assert moved == pytest.approx(0.04 * (1.5 - 0.1), rel=1e-5)
+
+
+def test_guidewire_speed_range_reaches_slow_pushes() -> None:
+    gen = torch.Generator().manual_seed(0)
+    speeds = []
+    for _ in range(64):
+        p = build("surgical/guidewire_insertion", {"steps": 2}, gen)
+        assert p.pinned_targets is not None
+        speeds.append(float((p.pinned_targets(1.0) - p.pinned_targets(0.5))[0, 0]) / 0.5)
+    assert min(speeds) >= 0.005 - 1e-9 and max(speeds) <= 0.05 + 1e-9
+    assert sum(s < 0.015 for s in speeds) >= 16  # log-uniform: about half below 16 mm/s
+
+
+def test_step_with_fallback_judges_by_force_balance() -> None:
+    from frontier_nedo_surgical.guidewire import step_with_fallback
+    from frontier_nedo_surgical.learned import guidewire_solver
+
+    model = guidewire_solver()
+    problem = build("surgical/guidewire_insertion", {**GUIDE_EVAL, "steps": 4})
+    st = problem.initial()
+    with torch.no_grad():
+        for _ in range(4):
+            st, rep = step_with_fallback(
+                model, problem, st, iterations=20, max_iterations=60, precise=True
+            )
+            assert st.x.dtype == torch.float64
+            assert rep.passed is not None and rep.scale >= rep.residual0
+            if rep.passed:
+                assert not rep.fell_back and rep.residual <= 0.05 * rep.scale
+            else:  # the Newton fallback reaches the same tolerance and re-seeds the memory
+                assert rep.residual <= 0.05 * rep.scale * 1.001

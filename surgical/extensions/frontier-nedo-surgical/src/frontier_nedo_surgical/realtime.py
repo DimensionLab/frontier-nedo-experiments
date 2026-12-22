@@ -128,8 +128,8 @@ class FusedStep(nn.Module):
         scatter: str = "gather",
     ) -> None:
         super().__init__()
-        if network.history != 1 or network.depth != 1:
-            raise ValueError("the fused step supports NeDO with history 1 and depth 1")
+        if network.history != 1 or network.depth != 1 or getattr(network, "pool", False):
+            raise ValueError("the fused step supports NeDO with history 1, depth 1 and no pooling")
         if len(problem.scene.bodies) != 1:
             raise ValueError("the fused step supports one body")
         self.iterations, self.h = iterations, float(problem.dt)

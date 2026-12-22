@@ -23,3 +23,9 @@ description = "soft tissue under instruments, wires in vessels and sutures"
 name = "train-guidewire"
 config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical-guidewire.yaml"
 description = "guidewire with bending and twist pushed and rolled through a curved vessel"
+
+[[run]]
+name = "train-guidewire-long"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical-guidewire-long.yaml"
+description = "fine-tune of the shipped guidewire model for 600-step insertions at 5-50 mm/s, learned updates only"
+
