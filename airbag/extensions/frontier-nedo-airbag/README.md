@@ -293,6 +293,57 @@ Nominal case of `configs/airbag-dummy.yaml`, 240 substeps (30 ms), on an RTX 200
 - In whole time steps, which the model was not trained for, it misses both bounds: 2.41 mm
   and 1.42 mm, with the fallback on 72 % of steps.
 
+**Whole rollout against the float64 reference.** The nominal case again, 240 substeps (30
+ms), learned updates only. Each substep runs up to 60 iterations and passes the force test
+of `configs/airbag-dummy.yaml` (`acceptance: force`, ratio 0.05, float64 state). The
+comparison is with the float64 Newton reference's own 240-substep trajectory. The error is
+the largest vertex distance at each substep. Measured on a CPU (Apple M-series) with
+`scripts/evaluate_dummy.py`.
+
+The dummy is accurate and the cushion is not yet. The occupant's bodies and injury signals
+follow the reference closely. The cushion membrane drifts from about 22 ms on: its error
+reaches 44 mm at most, 26 mm at the 90th percentile.
+
+
+
+| acceptance ratio | substeps passed | fallback | iterations mean / max | error max / p90 / p50 | ms per substep |
+|---|---|---|---|---|---|
+| 0.05 | 240 of 240 | none | 15.0 / 17 | 44.0 / 26.4 / 1.96 mm | 578 |
+| 0.02 (max 30 iterations) | 238 of 240 | none | 15.2 / 30 | 47.3 / 31.3 / 2.99 mm | 633 |
+| 0.01 (max 120 iterations) | 235 of 240 | none | 19.5 / 120 | 52.2 / 34.4 / 3.12 mm | 1071 |
+| 0.002 (max 120 iterations) | 188 of 240 | none | 42.2 / 120 | 35.4 / 20.6 / 3.05 mm | 1770 |
+
+At the shipped ratio (0.05), the injury signals against the reference's are:
+
+| signal | learned | reference | difference |
+|---|---|---|---|
+| HIC15 | 0.0922 | 0.0916 | +0.6 % |
+| head peak | 4.20 g | 4.23 g | -0.7 % |
+| pelvis peak | 30.7 g | 30.9 g | -0.7 % |
+| chest deflection peak | 13.85 mm | 13.85 mm | -0.05 % |
+| shoulder belt peak | 1903 N | 1903 N | -0.04 % |
+| lap belt peak | 8626 N | 8626 N | 0.0 % |
+| cushion peak pressure | 15.19 kPa | 15.12 kPa | +0.5 % |
+| head excursion peak | 62.12 mm | 62.11 mm | +0.02 % |
+| neck tension peak | 9.48 N | 9.99 N | -5.1 % |
+
+- The error is in the cushion membrane. Every dummy body stays within 0.11 mm of the
+  reference over the whole run (the sternum has the largest error, ratio 0.01 run). The
+  error grows from 1.4 mm at substep 100 to 7.5 mm at substep 190, then to 26-44 mm over the
+  last 50 substeps (24-30 ms), when the cushion is fully deployed.
+- The reference does not amplify small differences. A start perturbed by up to 1e-7 m stays
+  within 0.003 mm of it over 188 substeps. The drift is therefore the model's own error:
+  per substep, the learned step is 0.0003-0.004 mm from the reference step at a ratio of 1e-4.
+- Tighter acceptance does not reduce the drift: at ratio 0.01 it is larger, and at 0.002 the
+  model fails a fifth of the substeps.
+- The model trained with horizons up to 128 substeps, and the drift starts after that. The
+  configs now train on horizons up to 256, which covers the whole 240-substep case:
+  `configs/airbag-dummy-finetune.yaml` continues from this model, and
+  `configs/airbag-dummy.yaml` trains a wider, two-layer network from scratch. Neither had
+  finished a cloud run when this was written. Run them with
+  `frontier projects run train-dummy-finetune --on cloud --gpu any --extra articulated`.
+- The table above covers the nominal case only.
+
 **Earlier failure, now fixed.** Before `frontier-nedo` capped the per-body log step length,
 the learned-only run went NaN at substep 130 of 240 (16.1 ms), and the run with the fallback
 did too. The module housing's step length (a body with no free vertex) rose every

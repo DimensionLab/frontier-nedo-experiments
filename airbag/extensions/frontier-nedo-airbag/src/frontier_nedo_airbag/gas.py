@@ -89,6 +89,7 @@ class InflatorVentGas:
 
     name = "gas"
     displacement = True
+    load = True  # the gas pressure drives the cushion: counts in the step's load scale
 
     def __init__(
         self,

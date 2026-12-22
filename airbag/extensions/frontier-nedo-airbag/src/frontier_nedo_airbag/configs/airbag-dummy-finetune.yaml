@@ -1,0 +1,67 @@
+# Fine-tune of the shipped airbag/dummy model (models/airbag-dummy.pt: one block, no
+# pooling) for whole-deployment rollouts: the same problem and evaluation as
+# airbag-dummy.yaml, horizons to 256 substeps (the shipped model saw at most 128), 5 % of
+# committed steps finished classically, and a lower learning rate (3e-4 made a fine-tuned
+# airbag model worse).
+#
+#   frontier projects run train-dummy-finetune --on cloud --gpu 4090 --time 4h --extra articulated
+task: learned_solver
+name: airbag-dummy-finetune
+description: Driver airbag and a belted, seated occupant dummy; the shipped model fine-tuned on whole 30 ms deployments.
+solver: {name: nedo, params: {width: 96, depth: 1, history: 1, pool: false, initial_scale: 1.0e-4}}
+model:
+  name: airbag-dummy
+  package: frontier_nedo_airbag
+  resource: models/airbag-dummy.pt
+  sha256: a970f730a61a8643dd2e0813a379d820e3a195a5b86a358e14f94db7210c39cb
+scenarios:
+  - {name: airbag/dummy, weight: 1.0, params: {substeps: 4}}
+train:
+  steps: 12000
+  batch_size: 8
+  pool_size: 16
+  case_uses: 4
+  lr: 1.0e-4
+  warmup_steps: 200
+  iteration_budgets: [10, 15, 20, 30]
+  horizons: [16, 32, 64, 128, 256]
+  horizon_unlock_steps: 600
+  horizon_max_active: 5
+  curriculum_steps: 0
+  classical_moves: 0.05
+  device: cuda
+  eval_every: 4000
+  save_every: 500
+  max_minutes: 180
+  out_dir: runs/learned-solver/airbag-dummy-finetune
+eval:
+  cases:
+    - name: nominal
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: 0.0, belt_load_limit: 4500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 15
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+    - name: rear-seat-track
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: -0.03, belt_load_limit: 3500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 15
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+package:
+  # The ONNX bundle is exported from the downloaded checkpoint
+  # (`python -m frontier_nedo_airbag.learned --export`): inside the run it takes hours.
+  export: false
+logging: {project: Airbag deployment screening}
