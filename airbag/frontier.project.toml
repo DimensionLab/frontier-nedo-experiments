@@ -33,3 +33,8 @@ description = "airbag and a belted, seated occupant dummy in a frontal crash (GP
 name = "train-dummy-cpu"
 config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-cpu.yaml"
 description = "airbag and dummy, CPU smoke training"
+
+[[run]]
+name = "train-dummy-finetune"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-finetune.yaml"
+description = "the shipped airbag-dummy model fine-tuned on whole deployments (GPU)"
