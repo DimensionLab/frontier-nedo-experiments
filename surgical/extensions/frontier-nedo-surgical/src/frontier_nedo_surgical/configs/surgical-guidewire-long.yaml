@@ -1,0 +1,69 @@
+# Fine-tune of the shipped guidewire model for long insertions: speeds 5-50 mm/s and episodes
+# of up to 600 steps (10 s), some of them with the push and roll held. The learned step is
+# then judged by force-balance acceptance on a float64 state, with no classical fallback.
+# The shipped models/guidewire.pt came from this configuration, started from the model
+# shipped before it (RTX 2000 Ada, 140 minutes, 0.63 USD); run again, it starts from the
+# current one (the sha256 below).
+# Needs the frontier-nedo and frontier-nedo-surgical extensions in the runtime.
+task: learned_solver
+name: surgical-guidewire-long
+description: Guidewire pushed at 5-50 mm/s and rolled through two bends for up to 600 steps; fine-tuned from the shipped model on the energy alone.
+solver: {name: nedo, params: {width: 89, depth: 1, history: 1, pool: true}}
+model:
+  name: guidewire.pt
+  sha256: c06caba0a6b1021b713525ec5416d1bf834404f1fd3f5e7526529ad25c206540
+  package: frontier_nedo_surgical
+  resource: models/guidewire.pt
+scenarios:
+  - name: surgical/guidewire_insertion
+    weight: 1.0
+    params: {episode: {hold: 0.3, steps: [60, 600]}}
+train:
+  steps: 40000
+  batch_size: 8
+  pool_size: 8
+  lr: 1.0e-4
+  warmup_steps: 100
+  iteration_budgets: [10, 20]
+  horizons: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
+  horizon_unlock_steps: 150
+  horizon_max_active: 5
+  curriculum_steps: 0
+  eval_every: 100000000
+  save_every: 2000
+  log_every: 100
+  max_minutes: 140
+  out_dir: runs/learned-solver/surgical-guidewire-long
+eval:
+  rollouts: false
+  cases:
+    # the film: 6 mm/s for 10 s with the hub rolled at 2 rad/s
+    - name: film-6mm-s
+      scenario: surgical/guidewire_insertion
+      params: {roll_rate: 2.0, vessel_radius: 0.002, bend_radius_1: 0.02, bend_angle_1: 1.2, bend_radius_2: 0.015, bend_angle_2: 0.8, tip_angle: 0.6, tip_start: -0.01, speed: 0.006, friction: 0.1}
+      steps: 600
+      iterations: 20
+      max_iterations: 300
+      precise: true
+      reference: false
+      baseline: false
+    - name: slow-5mm-s
+      scenario: surgical/guidewire_insertion
+      params: {roll_rate: 2.0, vessel_radius: 0.002, bend_radius_1: 0.02, bend_angle_1: 1.2, bend_radius_2: 0.015, bend_angle_2: 0.8, tip_angle: 0.6, tip_start: -0.01, speed: 0.005, friction: 0.1}
+      steps: 600
+      iterations: 20
+      max_iterations: 300
+      precise: true
+      reference: false
+      baseline: false
+    # 50 mm/s reaches the 70 mm insertion limit at step 90
+    - name: fast-50mm-s
+      scenario: surgical/guidewire_insertion
+      params: {roll_rate: 2.0, vessel_radius: 0.002, bend_radius_1: 0.02, bend_angle_1: 1.2, bend_radius_2: 0.015, bend_angle_2: 0.8, tip_angle: 0.6, tip_start: -0.01, speed: 0.05, friction: 0.1}
+      steps: 90
+      iterations: 20
+      max_iterations: 300
+      precise: true
+      reference: false
+      baseline: false
+logging: {project: learned-solvers}

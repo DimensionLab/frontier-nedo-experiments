@@ -84,38 +84,91 @@ curvature and insertion depth.
 ```python
 from frontier.solvers import build_problem
 from frontier_nedo_surgical.guidewire import step_with_fallback
-from frontier_nedo_surgical.learned import GUIDEWIRE_ITERATIONS, guidewire_solver
+from frontier_nedo_surgical.learned import (
+    GUIDEWIRE_ITERATIONS, GUIDEWIRE_MAX_ITERATIONS, guidewire_solver,
+)
 
 solver = guidewire_solver()
-problem = build_problem("surgical/guidewire_insertion", {"roll_rate": 2.0, "steps": 90})
+problem = build_problem("surgical/guidewire_insertion", {"speed": 0.006, "roll_rate": 2.0, "steps": 600})
 state = problem.initial()
 for _ in range(problem.steps):
     state, report = step_with_fallback(
-        solver, problem, state, iterations=GUIDEWIRE_ITERATIONS, ratio=0.05
+        solver, problem, state, iterations=GUIDEWIRE_ITERATIONS,
+        max_iterations=GUIDEWIRE_MAX_ITERATIONS, precise=True,
     )
 ```
 
+The push speed is drawn log-uniform from 5-50 mm/s in training. The hub stops at
+`max_insertion` (default 70 mm, where the tip nears the end of the vessel) and holds there
+while the roll goes on, so an insertion of any length stays inside the vessel: 600 steps at
+6 mm/s reach 59 mm, at 20 mm/s the hub stops at step 216, at 50 mm/s at step 90.
+
+`step_with_fallback` judges a learned step by force balance (`frontier.solvers.Acceptance`,
+ratio 0.05: the residual against the larger of the step's start residual, its load and the
+float32 rounding floor). With `max_iterations` the learned updates are adaptive: at least
+`iterations`, then until the step passes. `precise=True` keeps the state in float64. Only
+a step that still does not pass goes to `bounded_newton`.
+
 `guidewire_solver()` is the trained model shipped with the extension
 (`models/guidewire.pt`, weights and a card, loaded without pickle): a pooled NeDO network
-(width 89) trained on the energy alone, then fine-tuned on full 90-step insertions at the
-deployed budget of 20 iterations (`GUIDEWIRE_ITERATIONS`) with the solver memory carried from
-step to step. The fine-tune used no data either; `shipped_card()` gives its lineage, settings
-and held-out results. `configs/surgical-guidewire.yaml` trains a model of your own on the
-energy alone (no data).
+(width 89) trained on the energy alone, fine-tuned on full 90-step insertions at 20
+iterations, then on insertions of 60-600 steps at 5-50 mm/s, 30 % of them held from a
+random time (`configs/surgical-guidewire-long.yaml`, a Frontier cloud run on one RTX 2000
+Ada, 140 minutes, 0.63 USD). No data was used. `shipped_card()` gives its lineage, settings
+and held-out results.
+
+### Long insertions, learned updates only
+
+The example's vessel (two bends), hub roll 2 rad/s. Learned updates only, never the
+fallback: at least 20, then until force balance at 0.05 passes, at most 300
+(`GUIDEWIRE_MAX_ITERATIONS`), float64 state. Error: the largest vertex distance to the
+float64 `bounded_newton` step from the same state, every 10th step. CPU time is one thread
+on a Mac with a load average above 100 from other work, so times are inflated.
+
+| Push | Steps | Steps that passed | Iterations p50 / p90 / max | Error p50 / p90 / max (mm) | Learned ms p50 / p90 | L-BFGS ms p50 |
+|---|---|---|---|---|---|---|
+| 5 mm/s | 600 | 100 % | 28 / 53 / 180 | 0.042 / 0.163 / 0.228 | 114 / 234 | 424 |
+| 6 mm/s | 600 | 100 % | 20 / 50 / 139 | 0.125 / 0.253 / 0.423 | 95 / 218 | 172 |
+| 10 mm/s | 426 (to 70 mm) | 100 % | 20 / 37 / 69 | 0.186 / 0.414 / 0.488 | 95 / 158 | 48 |
+| 20 mm/s | 600 (held from 216) | 100 % | 63 / 89 / 226 | 0.034 / 0.336 / 0.468 | 269 / 387 | 465 |
+| 50 mm/s | 600 (held from 90) | 100 % | 73 / 92 / 121 | 0.028 / 0.066 / 0.328 | 305 / 398 | 486 |
+
+"L-BFGS" is the SDK `minimise` in float64 from the step's start to the same tolerance.
+The 180 iterations at 5 mm/s are the first step, where the solver memory is empty; the 226
+at 20 mm/s are the step where the push stops.
+
+The model shipped before this one, with the same acceptance and at most 60 iterations,
+passed 91 % of the 600 steps at 6 mm/s (error p90 0.45 mm); with 20 iterations it passed
+62 % at 6 mm/s, 28 % at 5 mm/s and 15 % at 50 mm/s. The film that ran it with the relative
+test and the Newton fallback fell back on 94 % of its steps.
+
+On that model's own benchmark (12 held-out 90-step insertions at 30-50 mm/s, 1,080 steps,
+same stepper) both pass every step; error p50 / p90 / max 0.078 / 0.218 / 0.371 mm against
+0.080 / 0.158 / 0.551 mm before. The long fine-tune costs 0.06 mm at p90 there and lowers
+the maximum.
+
+Exported (`step.onnx`, 20 iterations, from the training run's model package): the step
+matches PyTorch to 9e-7 m per step and the 20-step rollout to 5.5e-6 m; 51 ms per step on
+the cloud machine's CPU. The exported step runs a fixed number of iterations; the adaptive
+iterations run in Python only.
+
+**Not real time on a CPU thread.** A step needs 20 learned iterations or more (about 4 to 5
+ms each on one thread here), so 60 Hz (16.7 ms) is not met by the eager loop, and the held
+phase needs 60 to 90 iterations. The fused guidewire step that real time needs is not
+written.
+
+### Earlier measurements (90-step insertions)
 
 Held out: 12 full insertions (1,080 steps) not seen in training, rolled out freely at 20
-iterations with no fallback, the error measured against the float64 `bounded_newton` step:
+iterations with no fallback and the relative test, measured against the float64
+`bounded_newton` step, for the model shipped before the long fine-tune:
 
-| | shipped model | previous model (fine-tuned at 10 iterations) |
+| | that model | previous model (fine-tuned at 10 iterations) |
 |---|---|---|
 | residual ratio p50 / p90 / max | 0.0014 / 0.0025 / 0.020 | 0.0065 / 0.185 / 2.7 |
 | steps above ratio 1e-2 | 1 of 1,080 | 468 of 1,080 |
 | error p50 / p90 / max (mm) | 0.078 / 0.165 / 0.45 | 0.42 / 1.32 / 7.7 |
 | fallbacks in `step_with_fallback` (ratio 0.05) | 0 | 164 |
-
-The one step above 1e-2 is step 1 of one case (ratio 0.0196): the solver memory is empty on
-the first step, and there the network needs about 40 iterations to reach 1e-2. Its error is
-small (under 0.1 mm), and `step_with_fallback` with `ratio=0.05` does not fall back on it.
 
 Time per step on the full insertion, teacher-forced, CPU time on one thread (median):
 
@@ -125,14 +178,6 @@ Time per step on the full insertion, teacher-forced, CPU time on one thread (med
 | Learned step, ONNX Runtime (`step.onnx`) | – | – | 66–74 |
 | L-BFGS, float64 | 24 evaluations | 46 | – |
 | `bounded_newton`, float64 | 6 | 931 | – |
-
-The previous model needed 13 iterations (44 ms) in the same PyTorch measurement. The exported
-step runs a fixed number of iterations: at 20 it is faster than Newton but not than L-BFGS
-stopped at 1e-2; stopping the learned step at 1e-2 needs the eager loop. These timings ran on
-a Mac with a load average of about 7 from other work. The ONNX step took 74 ms on the 30-step
-insertion; 66 ms on the full one was measured while another CPU job ran. The exported step
-matches the PyTorch step, and the ONNX bundle's step runner stays below ratio 1e-2 on the
-median (`tests/test_surgical.py`).
 
 ## Browser demo (WebGPU)
 
@@ -334,10 +379,11 @@ accuracy does not hold (last row of the table).
   with 4 samples per edge (`surface_samples: 4`, which costs more per step).
 - Real time is measured on one loaded Mac. On an idle machine wall time should come close to
   the CPU times in the table, but that was not measured.
-- The shipped guidewire model is validated on `guidewire_insertion` at 20 iterations: error
-  p90 0.165 mm and max 0.45 mm over 12 held-out insertions, with one step above ratio 1e-2
-  (step 1, cold solver memory). Fewer iterations and other scenes are not validated; keep
-  `step_with_fallback` there. The fallback runs in Python only.
+- The shipped guidewire model is validated on `guidewire_insertion` with the example's vessel
+  at 5-50 mm/s for up to 600 steps, learned updates only (adaptive, 20 to 300 iterations,
+  float64 state, force balance at 0.05): every step passed, error max 0.49 mm. Other vessels
+  were checked on 90-step insertions only (the 12-case benchmark). Keep `step_with_fallback`
+  for other scenes; the fallback and the adaptive iterations run in Python only.
 - The browser demo needs WebGPU (Chrome, Edge, Safari 26). It has no classical fallback.
 - Reference uncertainty: the float64 reference takes damped Newton steps after L-BFGS and
   reports the length of one undamped step. For the soft organ this is below 1e-6 m; for the

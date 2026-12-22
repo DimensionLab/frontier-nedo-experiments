@@ -516,25 +516,44 @@ def step_with_fallback(
     iterations: int,
     ratio: float = 0.05,
     newton_iterations: int = 8,
+    max_iterations: int | None = None,
+    precise: bool = False,
 ) -> tuple[Any, Any]:
-    """One learned step (SDK ``solve``); when its residual ratio is above ``ratio``, at most
-    ``newton_iterations`` of :func:`bounded_newton` from the learned iterate to that ratio.
-    Both stay inside the lumen. Returns the SDK ``(State, Report)``; the report counts the
-    Newton iterations as fallback iterations."""
-    from frontier.solvers import solve
-    from frontier.solvers.run import Report
+    """One learned step (SDK ``solve``); when it does not pass force-balance acceptance at
+    ``ratio`` (``frontier.solvers.Acceptance``: the residual against the larger of the step's
+    start residual, its load and the float32 rounding floor), at most ``newton_iterations``
+    of :func:`bounded_newton` from the learned iterate to the same tolerance. Both stay
+    inside the lumen.
 
-    nxt, rep = solve(solver, problem, state, iterations=iterations)
-    if rep.residual0 <= 0 or rep.residual <= ratio * rep.residual0:
+    ``max_iterations`` makes the learned updates adaptive: at least ``iterations``, then
+    until the step passes or ``max_iterations`` updates were made. ``precise`` keeps the
+    state in float64 (the network still runs in float32). Returns the SDK
+    ``(State, Report)``; the report counts the Newton iterations as fallback iterations."""
+    from frontier.solvers import Acceptance, solve
+    from frontier.solvers.run import Report, precise_state
+
+    acceptance = Acceptance(ratio)
+    nxt, rep = solve(
+        solver,
+        problem,
+        state,
+        iterations=iterations,
+        acceptance=acceptance,
+        max_iterations=max_iterations,
+        precise=precise,
+    )
+    if rep.residual0 <= 0 or rep.passed:
         return nxt, rep
     t0 = time.perf_counter()
-    step = problem.begin(state)
+    step = problem.begin(precise_state(state) if precise else state)
     problem.moved(nxt.x, step)
     x, used, trace = bounded_newton(
-        problem, nxt.x, step, tolerance=ratio * rep.residual0, max_iter=newton_iterations
+        problem, nxt.x, step, tolerance=ratio * rep.scale, max_iter=newton_iterations
     )
     out = problem.end(step, x)
-    out.memory = nxt.memory
+    # the memory saw the learned iterates, not the Newton ones (as the SDK fallback does)
+    out.memory = solver.reseed(nxt.memory) if nxt.memory is not None else None
+    out.memory_at = out.x if out.memory is not None else None
     residual = float(problem.gradient(x, step).norm())
     return out, Report(
         rep.iterations,
@@ -545,6 +564,10 @@ def step_with_fallback(
         rep.truncated,
         used,
         rep.residuals + trace,
+        rep.scale,
+        rep.learned_residual,
+        rep.passed,
+        rep.memory_reset,
     )
 
 
@@ -738,9 +761,11 @@ def guidewire_insertion(params: dict[str, Any], gen: torch.Generator) -> Problem
     E = 75 GPa, Poisson 0.33 (twist stiffness G J = E I / (1 + nu)), density 6450 kg/m^3.
     J tip: the last 6 mm bent by 0.3-0.8 rad.
 
-    Insertion: 30-50 mm/s with a 0.2 s ramp, by translating the two hub vertices
-    (deployed input ``pinned_offset_x``, m). Roll: ``roll_rate`` (rad/s, default 0-3)
-    after 0.3 s (deployed input ``roll``, rad).
+    Insertion: 5-50 mm/s (log-uniform, so slow pushes are drawn as often as fast ones) with
+    a 0.2 s ramp, by translating the two hub vertices (deployed input ``pinned_offset_x``,
+    m). The hub stops at ``max_insertion`` (default 70 mm, where the tip nears the end of
+    the vessel) and holds there, so an insertion of any length stays inside the vessel.
+    Roll: ``roll_rate`` (rad/s, default 0-3) after 0.3 s (deployed input ``roll``, rad).
 
     Conditioning, stated: the solve uses ``EA = axial_ratio EI / l^2`` (default 20, 310 N,
     4 % of the physical 7.6 kN); the axial strain stays below 0.2 % at forces under 0.5 N.
@@ -836,14 +861,15 @@ def guidewire_insertion(params: dict[str, Any], gen: torch.Generator) -> Problem
         kind=kind,
     )
 
-    speed = pick(params, "speed", gen, 0.03, 0.05)
+    speed = pick(params, "speed", gen, 0.005, 0.05, log=True)
     roll_rate = pick(params, "roll_rate", gen, 0.0, 3.0)
+    max_insertion = float(params.get("max_insertion", 0.07))
     ramp = 0.2
     base = x0[pinned].clone()
     axis = torch.tensor([1.0, 0.0, 0.0], device=dev)
 
     def advance(t: float) -> float:
-        return speed * (t * t / (2 * ramp) if t < ramp else t - ramp / 2)
+        return min(speed * (t * t / (2 * ramp) if t < ramp else t - ramp / 2), max_insertion)
 
     def roll(t: float) -> float:
         return roll_rate * max(0.0, t - 0.3)

@@ -188,17 +188,26 @@ ORGAN_PROBE = ExampleSpec(
 # -- guidewire -----------------------------------------------------------------------------
 
 
-#: learned iterations per step: the budget the shipped model was fine-tuned with on full
-#: insertions (``GUIDEWIRE_ITERATIONS``), which holds ratio 1e-2 on its held-out insertions
-#: without the Newton fallback.
+#: learned iterations per step: at least the budget the shipped model was fine-tuned with
+#: (``GUIDEWIRE_ITERATIONS``), then more until the step passes force-balance acceptance, at
+#: most ``GUIDEWIRE_MAX_ITERATIONS``, on a float64 state; the Newton fallback is left for
+#: a step that still does not pass.
 GUIDEWIRE_EXAMPLE_ITERATIONS = 20
 
 
 def _guidewire_step(model: Any) -> Any:
     from .guidewire import step_with_fallback
+    from .learned import GUIDEWIRE_MAX_ITERATIONS
 
     def step(problem: Any, state: Any) -> Any:
-        return step_with_fallback(model, problem, state, iterations=GUIDEWIRE_EXAMPLE_ITERATIONS)
+        return step_with_fallback(
+            model,
+            problem,
+            state,
+            iterations=GUIDEWIRE_EXAMPLE_ITERATIONS,
+            max_iterations=GUIDEWIRE_MAX_ITERATIONS,
+            precise=True,
+        )
 
     return step
 

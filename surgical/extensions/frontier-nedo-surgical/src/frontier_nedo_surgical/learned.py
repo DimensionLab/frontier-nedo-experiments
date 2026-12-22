@@ -2,16 +2,24 @@
 """Trained learned solvers shipped with the extension.
 
 ``guidewire_solver()`` is the default NeDO model for ``surgical/guidewire_insertion``: a
-pooled NeDO network (width 89) trained on the energy alone and fine-tuned on full 90-step
-insertions with the deployed iteration budget, ``GUIDEWIRE_ITERATIONS``, and the solver
-memory carried after it. ``shipped_card()`` gives its lineage and held-out results.
+pooled NeDO network (width 89) trained on the energy alone, fine-tuned on full 90-step
+insertions and then on insertions of up to 600 steps at 5-50 mm/s
+(``configs/surgical-guidewire-long.yaml``). ``shipped_card()`` gives its lineage and
+held-out results.
+
+It is deployed with adaptive learned iterations on a float64 state: at least
+``GUIDEWIRE_ITERATIONS`` updates, then more until the step passes force-balance acceptance
+(``frontier.solvers.Acceptance``, ratio 0.05), at most ``GUIDEWIRE_MAX_ITERATIONS``:
 
     from frontier.solvers import build_problem, solve
-    from frontier_nedo_surgical.learned import GUIDEWIRE_ITERATIONS, guidewire_solver
+    from frontier_nedo_surgical.learned import (
+        GUIDEWIRE_ITERATIONS, GUIDEWIRE_MAX_ITERATIONS, guidewire_solver,
+    )
 
-    problem = build_problem("surgical/guidewire_insertion", {"roll_rate": 2.0, "steps": 90})
+    problem = build_problem("surgical/guidewire_insertion", {"speed": 0.006, "steps": 600})
     state, report = solve(guidewire_solver(), problem, problem.initial(),
-                          iterations=GUIDEWIRE_ITERATIONS)
+                          iterations=GUIDEWIRE_ITERATIONS,
+                          max_iterations=GUIDEWIRE_MAX_ITERATIONS, precise=True)
 """
 
 from __future__ import annotations
@@ -25,6 +33,9 @@ from frontier_nedo import NeDO
 GUIDEWIRE_MODEL = "models/guidewire.pt"
 # the iteration budget the model was fine-tuned for, with the memory carried after it
 GUIDEWIRE_ITERATIONS = 20
+# the cap of the adaptive learned iterations: the first step (empty solver memory) needs up
+# to 180 and the step where a 20 mm/s push stops 226; others a median of 20 to 70
+GUIDEWIRE_MAX_ITERATIONS = 300
 
 _NEDO_PARAMS = ("width", "depth", "history", "initial_scale", "pool", "cells")
 
