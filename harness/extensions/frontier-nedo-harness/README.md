@@ -132,7 +132,7 @@ refinement. **`harness/min_clearance_mm` reads up to one barrier width higher th
 penalty.** It is the geometric gap from the cable surface in both models, and a cable resting
 on the barrier shows that gap rather than contact. The signal `harness/contact_barrier_mm`
 gives the width (0 for the penalty). Read clearances below it as contact. Measured on `route-dynamic` (eval case
-`route-dynamic-cubic`), with the network trained on the penalty and no fallback. The ratio
+`route-dynamic-cubic`), with the previous network trained on the penalty and no fallback. The ratio
 is the residual ratio p90 at 4 B (40 iterations) against the float64 reference of the same
 contact model:
 
@@ -144,7 +144,30 @@ contact model:
 
 With `gap_ratio` 1 the learned step meets the 1 mm error bound at 4 B (0.5 mm). It also
 reaches 1e-2 faster than Newton and L-BFGS on the same host (154 ms against 255 and 515 ms).
-The penalty stays the default.
+The penalty stays the default of the scenarios. The shipped model is trained with the cubic
+barrier at `gap_ratio` 1 in every harness scenario (`configs/harness.yaml`), and the door
+example runs it that way.
+
+### The 1200-step door film on learned updates only
+
+Eval case `door-1200`: the door waits 0.5 s, opens 1.2 rad over 1.25 s, stays open 4.5 s,
+closes and rests, 1200 steps at 1/120 s (`harness_door` with `delay` and `hold`). Every step
+is learned updates only, never L-BFGS: at least 10, then until the forces balance to 1e-4 of
+the step's load (`acceptance: force`), at most 300, with the state in float64 (`precise`).
+The error is the largest vertex distance from the float64 reference trajectory.
+
+| Device | Steps passing force balance | Fallback | Error max / p90 / final (mm) | Updates per step mean / max | ms per step |
+|---|---|---|---|---|---|
+| RTX PRO 4500 Blackwell (training run) | 100 % | 0 % | 0.21 / – / 0.013 | 48 / 193 | 673 |
+| Apple M1 Max CPU | 97.1 % (35 steps stop at the 300-update cap) | 0 % | 0.37 / 0.12 / 0.080 | 107 / 300 | 1112 |
+
+The GPU run's evaluation predates the p90 metric. On the CPU the network's float32 updates
+need about twice the updates per step; the 35 steps that stop at the cap stay learned and
+stay within the bound.
+
+At a force balance of 1e-3 the same model needs 21 updates per step and stays within
+1.4 mm (case `door-1200-loose`). L-BFGS at 1e-3 drifts 0.9 mm from the reference in the
+first 240 steps, so 1e-4 is the setting for the 1 mm bound.
 
 ## Outputs
 
@@ -220,9 +243,9 @@ Results: see `VERIFY.md`.
 - Peak forces from a learned rollout (clip loads, contact and axial forces during motion)
   are not converged values; size clips and check pull-out with the converged run
   (`--converged`) or with `--fallback` set low.
-- The current checkpoint does not solve quasi-static load steps: it leaves 20 to 30 mm with
-  a residual small enough that the fallback does not trigger (`VERIFY.md`). Use the converged
-  run for quasi-static routing.
+- Quasi-static load steps at 20 fixed updates leave an RMS error of 1.3 mm (p50) to 3.2 mm (p90)
+  per step against the Newton step (eval case `route-quasi-static`). Use the converged run, or
+  force-balanced adaptive updates as in `door-1200`, for quasi-static routing.
 - A trained solver holds inside the trained parameter ranges and the scenario layouts. A new
   layout from a routing file needs the fallback, training on it, or the converged run.
 

@@ -3,8 +3,10 @@
 gap while the door opens and closes (``frontier.examples`` entry point).
 
 The routing is ``examples/door_harness.json`` (shipped as ``routings/door_harness.json``),
-solved with Ando's cubic barrier at one cable radius (``contact: cubic``, ``gap_ratio`` 1),
-the setting where the learned harness step meets its residual bar. The barrier holds a
+solved with Ando's cubic barrier at one cable radius (``contact: cubic``, ``gap_ratio`` 1), as
+the model was trained. Each step is learned updates only (:func:`door_step`): at least 10, then
+until the step's forces balance to 1e-4 of its load, at most 300, with the state in float64;
+no step is handed to a classical solver. The barrier holds a
 contacting cable off a part by up to one radius, so clearances below the barrier width
 (``harness/contact_barrier_mm``) read as contact.
 
@@ -24,13 +26,45 @@ from typing import Any
 
 from frontier.examples import ExampleSpec, Level, ModelRef, Param, Rollout
 from frontier.examples.capture import Out
-from frontier_nedo.examples import learned_step, looks, run_problem
+from frontier.solvers import Acceptance, solve
+from frontier_nedo.examples import looks, run_problem
 from frontier_nedo.web import WebSetup
 
 from .routing import motion_profile
 
 HARNESS_MODEL = ModelRef("frontier_nedo_harness", "models/harness.pt")
 ROUTING = "routings/door_harness.json"
+
+#: the door step: learned updates only, force balance to ``acceptance_ratio`` of the step's load
+DOOR_STEP = {"iterations": 10, "max_iterations": 300, "acceptance_ratio": 1e-4}
+
+
+def door_step(model: Any) -> Callable[[Any, Any], Any]:
+    """The learned step of the door example (:data:`DOOR_STEP`), as measured on the 1200-step
+    door rollout against the float64 reference: no fallback, adaptive updates, float64 state."""
+    acceptance = Acceptance(ratio=DOOR_STEP["acceptance_ratio"])
+
+    def step(problem: Any, state: Any) -> Any:
+        return solve(
+            model,
+            problem,
+            state,
+            iterations=int(DOOR_STEP["iterations"]),
+            acceptance=acceptance,
+            max_iterations=int(DOOR_STEP["max_iterations"]),
+            precise=True,
+        )
+
+    step.settings = {  # type: ignore[attr-defined]  (read by exports of the example)
+        "iterations": DOOR_STEP["iterations"],
+        "fallback": None,
+        "fallback_iterations": 200,
+        "max_iterations": DOOR_STEP["max_iterations"],
+        "acceptance": "force",
+        "acceptance_ratio": DOOR_STEP["acceptance_ratio"],
+        "precise": True,
+    }
+    return step
 
 
 def door_routing(params: dict[str, Any], spacing_mm: float) -> dict[str, Any]:
@@ -73,7 +107,7 @@ def _door(
         progress,
         problem="harness/route",
         problem_params={"routing": routing, "contact": "cubic", "gap_ratio": 1.0},
-        stepper=lambda model: learned_step(model, 40, fallback=0.05),
+        stepper=door_step,
         fields=[
             Out("displacement", "mm", scale=1e3),
             # bend radius over the allowed one: under 1 is the violation, so the colour map
@@ -97,8 +131,14 @@ def _door(
 
 #: in the browser: the opening angle moves the door (its pose and the door clip are inputs of
 #: the step, over a grid of angles); the bundle's slack, diameter and clip positions change
-#: the cable's mesh and stay at their defaults
-DOOR_WEB = WebSetup(levels=("coarse", "medium", "fine"), schedule={"door_angle": 13})
+#: the cable's mesh and stay at their defaults. The browser runtime takes a fixed number of
+#: updates per step: 40, with the classical step past a ratio of 0.05
+DOOR_WEB = WebSetup(
+    levels=("coarse", "medium", "fine"),
+    schedule={"door_angle": 13},
+    iterations=40,
+    fallback=0.05,
+)
 
 
 DOOR_HARNESS = ExampleSpec(

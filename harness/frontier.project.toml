@@ -21,11 +21,6 @@ description = "wire bundles, branched harnesses and hoses with clips, against wa
 
 # door harness variants for the 1200-step film (learned updates only, cubic barrier)
 [[run]]
-name = "door-ft"
-config = "extensions/frontier-nedo-harness/src/frontier_nedo_harness/configs/harness-door-ft.yaml"
-description = "the shipped harness model fine-tuned on door-hold episodes up to 1200 steps"
-
-[[run]]
 name = "door-deep"
 config = "extensions/frontier-nedo-harness/src/frontier_nedo_harness/configs/harness-door-deep.yaml"
 description = "a new three-block pooled network for the door, deep iteration budgets"
