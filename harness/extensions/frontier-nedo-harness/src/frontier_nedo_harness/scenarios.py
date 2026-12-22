@@ -14,7 +14,6 @@ vehicle.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 from typing import Any, TypedDict
 
 import torch
@@ -22,6 +21,7 @@ from frontier_nedo.motion import RigidMotion, cycle, hinge, slide
 from frontier_nedo.scenarios import Collection, device_of, pick
 
 from .builder import HarnessBuilder, HarnessProblem, arc_path, assemble, box, capsule, plane, vec
+from .routing import open_hold_close
 from .sections import bundle, hose
 
 PROBLEMS = Collection()
@@ -55,20 +55,13 @@ def _common(params: dict[str, Any], gen: torch.Generator) -> _Common:
     }
 
 
-def open_hold_close(period: float, delay: float, hold: float) -> Callable[[float], float]:
-    """0 -> 1 over half a period after ``delay``, held at 1 for ``hold``, back to 0 over half a
-    period, with zero rate at each turn; ``cycle(period)`` when both are zero."""
-    rise = cycle(period)
-
-    def profile(t: float) -> float:
-        t -= delay
-        if t <= period / 2:
-            return rise(t)
-        if t <= period / 2 + hold:
-            return 1.0
-        return rise(t - hold)
-
-    return profile
+def _span(params: dict[str, Any], key: str, gen: torch.Generator) -> float:
+    """A duration (s): ``params[key]``, a draw from a ``[low, high]`` range, or 0 when absent."""
+    value = params.get(key, 0.0)
+    if isinstance(value, list | tuple):
+        low, high = float(value[0]), float(value[1])
+        return low + (high - low) * float(torch.rand((), generator=gen))
+    return float(value)
 
 
 def _steps(params: dict[str, Any], period: float, dt: float) -> int:
@@ -172,7 +165,8 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
     Parameters: ``diameter``, ``slack`` (length over the closed-door distance),
     ``open_angle``, ``period`` (s), ``door_clip`` (distance of the door clip from the hinge).
     ``delay`` (s, default 0) keeps the door closed first and ``hold`` (s, default 0) keeps it
-    open between opening and closing, which each take half a ``period``.
+    open between opening and closing, which each take half a ``period``; either may be a
+    ``[low, high]`` range, drawn per problem (door-hold training episodes).
     """
     d = pick(params, "diameter", gen, 0.008, 0.016)
     sec = bundle(d, effective_modulus=pick(params, "modulus", gen, 1e6, 5e6, log=True))
@@ -181,8 +175,8 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
     opening = pick(params, "open_angle", gen, 0.8, 1.25)
     period = pick(params, "period", gen, 1.5, 3.0)
     dt = float(params.get("dt", 1 / 120))
-    delay = float(params.get("delay", 0.0))
-    hold = float(params.get("hold", 0.0))
+    delay = _span(params, "delay", gen)
+    hold = _span(params, "hold", gen)
     profile = open_hold_close(period, delay, hold)
     door = hinge((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), lambda t: opening * profile(t))
     z = 0.6
@@ -208,7 +202,13 @@ def harness_door(params: dict[str, Any], gen: torch.Generator) -> HarnessProblem
         dev=dev,
         dt=dt,
         steps=_steps(params, delay + period + hold, dt),
-        meta={"description": "door hinge sweep", "period": period, "open_angle": opening},
+        meta={
+            "description": "door hinge sweep",
+            "period": period,
+            "open_angle": opening,
+            "delay": delay,
+            "hold": hold,
+        },
         **_common(params, gen),
     )
 

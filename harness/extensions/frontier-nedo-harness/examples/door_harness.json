@@ -25,7 +25,7 @@
     "door": {"type": "hinge", "pivot": [0, 0, 0], "axis": [0, 0, 1], "angle_deg": 65,
              "period": 2.0, "profile": "cycle"}
   },
-  "contact": {"stiffness": 1.0e7, "friction": 0.4},
+  "contact": {"stiffness": 1.0e7, "friction": 0.4, "kind": "cubic", "gap_ratio": 1.0},
   "clip_stiffness": 2.0e4,
   "simulation": {"dt": 0.008333333, "steps": 240, "spacing": 12}
 }

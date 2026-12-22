@@ -1,0 +1,59 @@
+# Variant: the shipped harness model (one graph block, no pooling) fine-tuned on the door with
+# the cubic barrier, door-hold episodes and 1200-step horizons.
+task: learned_solver
+name: harness-door-ft
+description: Door harness, fine-tuned from the shipped harness model for 1200-step held-load rollouts.
+solver: {name: nedo, params: {width: 96, depth: 1, history: 1, initial_scale: 1.0e-4}}
+model:
+  name: harness.pt
+  sha256: d0cb67acf5099dc4b967978141512f0edd3e7b91aca5504d114e7a3aeace5517
+  package: frontier_nedo_harness
+  resource: models/harness.pt
+scenarios:
+  - {name: harness/harness_door, weight: 1.0, params: {contact: cubic, gap_ratio: 1.0, episode: {slow: [1, 3], hold: 0.5, steps: [150, 1200]}}}
+  - {name: harness/harness_door, weight: 2.0, params: {contact: cubic, gap_ratio: 1.0, delay: [0.0, 1.0], hold: [1.0, 5.0], steps: 1200}}
+  - {name: harness/harness_route, weight: 0.5, params: {contact: cubic, gap_ratio: 1.0}}
+  - {name: nedo/cable_hang, weight: 0.25}
+train:
+  steps: 14000
+  batch_size: 8
+  pool_size: 8
+  lr: 1.0e-4
+  warmup_steps: 200
+  iteration_budgets: [10, 20, 40]
+  horizons: [8, 16, 32, 64, 128, 256, 512, 1200]
+  horizon_unlock_steps: 500
+  horizon_max_active: 8
+  curriculum_steps: 0
+  eval_every: 1000000
+  save_every: 2500
+  max_minutes: 90
+  out_dir: runs/learned-solver/harness-door-ft
+eval:
+  rollouts: false
+  cases:
+    - name: door-1200
+      scenario: harness/harness_door
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.5, delay: 0.5, hold: 4.5, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0, steps: 1200}
+      steps: 1200
+      iterations: 10
+      max_iterations: 300
+      acceptance: force
+      acceptance_ratio: 1.0e-4
+      precise: true
+      reference: false
+      baseline: false
+      compare: true
+    - name: door-1200-loose
+      scenario: harness/harness_door
+      params: {diameter: 0.012, modulus: 2.0e6, spacing: 0.012, slack: 1.25, open_angle: 1.2, period: 2.5, delay: 0.5, hold: 4.5, door_clip: 0.13, contact_stiffness: 1.0e7, friction: 0.4, clip_stiffness: 2.0e4, contact: cubic, gap_ratio: 1.0, steps: 1200}
+      steps: 1200
+      iterations: 10
+      max_iterations: 300
+      acceptance: force
+      acceptance_ratio: 1.0e-3
+      precise: true
+      reference: false
+      baseline: false
+      compare: true
+logging: {project: learned-solvers}

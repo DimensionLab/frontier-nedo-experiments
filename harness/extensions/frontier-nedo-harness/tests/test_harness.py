@@ -110,8 +110,8 @@ def test_routing_file_takes_the_cubic_barrier() -> None:
     if "harness/route" not in registry.problems():
         registry.register(registry.PROBLEMS, "harness", PROBLEMS)
     path = str(EXAMPLES / "door_harness.json")
-    penalty = build_problem("harness/route", {"path": path})
-    cubic = build_problem("harness/route", {"path": path, "contact": "cubic", "gap_ratio": 1})
+    penalty = build_problem("harness/route", {"path": path, "contact": "penalty"})
+    cubic = build_problem("harness/route", {"path": path})  # the file's contact is cubic
     assert _at_rest(penalty)["harness/contact_barrier_mm"] == 0.0
     assert _at_rest(cubic)["harness/contact_barrier_mm"] == pytest.approx(6.0, rel=1e-3)
 

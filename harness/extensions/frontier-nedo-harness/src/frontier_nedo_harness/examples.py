@@ -25,8 +25,9 @@ from typing import Any
 from frontier.examples import ExampleSpec, Level, ModelRef, Param, Rollout
 from frontier.examples.capture import Out
 from frontier_nedo.examples import learned_step, looks, run_problem
-from frontier_nedo.motion import cycle
 from frontier_nedo.web import WebSetup
+
+from .routing import motion_profile
 
 HARNESS_MODEL = ModelRef("frontier_nedo_harness", "models/harness.pt")
 ROUTING = "routings/door_harness.json"
@@ -52,7 +53,13 @@ def _door(
 ) -> Rollout:
     routing = door_routing(params, float(level.params["spacing_mm"]))
     motion = routing["motions"]["door"]
-    angle, profile = float(motion["angle_deg"]), cycle(float(motion["period"]))
+    angle = float(motion["angle_deg"])
+    profile = motion_profile(
+        str(motion.get("profile", "cycle")),
+        float(motion["period"]),
+        float(motion.get("delay", 0.0)),
+        float(motion.get("hold", 0.0)),
+    )
     lv = Level(
         level.name,
         level.label,
