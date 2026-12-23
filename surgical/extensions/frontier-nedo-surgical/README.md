@@ -149,13 +149,58 @@ the maximum.
 
 Exported (`step.onnx`, 20 iterations, from the training run's model package): the step
 matches PyTorch to 9e-7 m per step and the 20-step rollout to 5.5e-6 m; 51 ms per step on
-the cloud machine's CPU. The exported step runs a fixed number of iterations; the adaptive
-iterations run in Python only.
+the cloud machine's CPU. The exported step runs a fixed number of iterations;
+`frontier_deploy.compiled_step.export_adaptive_step` exports the adaptive step (an ONNX
+`Loop` that ends at acceptance) instead.
 
-**Not real time on a CPU thread.** A step needs 20 learned iterations or more (about 4 to 5
-ms each on one thread here), so 60 Hz (16.7 ms) is not met by the eager loop, and the held
-phase needs 60 to 90 iterations. The fused guidewire step that real time needs is not
-written.
+### Step speed
+
+The deployed step goes through `frontier_deploy.compiled_step.CompiledStep`: the step is
+traced once and compiled with TorchInductor, so one learned iteration is one call. Two
+guidewire choices sit on top of it:
+
+- warm start: each step starts from the last state plus the last step's displacement
+  (through the update limit) instead of the inertial predictor. Iterations at 50 mm/s
+  drop from 63 to 20 at p50 and the error falls, because the step starts closer to the
+  solution. The acceptance scale is still the residual at the predictor.
+- windowed contact: the lumen barrier searches 32 of the 117 centreline segments around
+  the segment found at the step's start (`contact_window`, `GUIDEWIRE_CONTACT_WINDOW`), not
+  all of them. A window equals the full search here (`tests/test_fast_step.py`).
+
+`python -m frontier_nedo_surgical.speed` (or the project's `speed-guidewire` run) times
+every path on one insertion and checks it against the float64 `bounded_newton` reference
+every 50 steps. 600 steps, float64 state, force balance at 0.05, 20 to 300 iterations, no
+fallback. One CPU thread on a shared Apple M-series Mac (other jobs running, so times vary
+by about a third between runs):
+
+| push | compiled ms p50 / p90 | over 16.7 ms | iterations p50 / max | pass | error p90 / max (mm) | eager ms p50 | L-BFGS ms p50 | Newton ms p50 |
+|---|---|---|---|---|---|---|---|---|
+| 5 mm/s | 13.6 / 16.1 | 7.5 % | 20 / 173 | 100 % | 0.008 / 0.010 | 188 | 592 | 521 |
+| 6 mm/s | 11.6 / 13.5 | 2.8 % | 20 / 146 | 100 % | 0.011 / 0.016 | 130 | 229 | 502 |
+| 20 mm/s | 10.3 / 11.4 | 0.8 % | 20 / 300 | 99.8 % | 0.010 / 0.033 | 333 | 601 | 474 |
+| 50 mm/s | 12.0 / 13.9 | 1.8 % | 20 / 131 | 100 % | 0.023 / 0.072 | 407 | 690 | 497 |
+
+The compiled step takes 0.5 to 0.7 ms per iteration against 5.5 to 6.6 ms eager (an earlier
+run of the same table, with the machine busier, gave 14.7 to 17.1 ms at p50). The outliers
+are the first step (empty solver memory, about 150 iterations) and the hub's stop: one
+step at 20 mm/s ran to the cap and did not pass, and its error stayed at 0.03 mm. All eight
+threads are slower than one (150 ms p50) because the problem is too small to split. The
+eager column uses `solve()` without warm start, which is also why its error is larger
+(0.2 to 0.4 mm at p90).
+
+On a GPU (RTX 2000 Ada, Frontier cloud), the step is recorded as a CUDA graph
+(`cuda_graphs=True`, `check_every=20`):
+
+| push | ms p50 / p90 | over 16.7 ms | pass | error p90 / max (mm) |
+|---|---|---|---|---|
+| 5 mm/s | 9.9 / 11.0 | 4.0 % | 100 % | 0.010 / 0.018 |
+| 6 mm/s | 10.0 / 11.3 | 2.7 % | 100 % | 0.013 / 0.016 |
+| 20 mm/s | 9.9 / 12.0 | 8.7 % | 99.8 % | 0.010 / 0.012 |
+| 50 mm/s | 9.8 / 12.6 | 9.8 % | 100 % | 0.023 / 0.064 |
+
+Without CUDA graphs the same GPU takes 18.5 to 20.6 ms: about 1 ms per iteration, bound by
+kernel launches. Inside a graph an iteration takes 0.37 ms. `check_every=10` at 6 mm/s gives
+10.0 / 10.9 ms with 0.7 % of steps over 16.7 ms.
 
 ### Earlier measurements (90-step insertions)
 
@@ -326,8 +371,8 @@ network and the contact limit sets the time, not the mesh. A browser version on
 onnxruntime-web would be bound by per-node dispatch (the organ graph, about 1,900 nodes,
 already takes ~60 ms), so there is no WebGPU demo for the guidewire. The exported fallback
 (`refine.onnx`, 8 Barzilai-Borwein iterations) is too weak for this wire: 17 of 20 steps fall
-back and the path ends 9.3 mm from the Python one. Real time needs a fused guidewire step
-(as for the organ) or fewer, better iterations.
+back and the path ends 9.3 mm from the Python one. See "Step speed" above for the compiled
+step.
 
 **Guidewire: reconditioning the energy.** Measured on main after PR #172, where the scene no
 longer jams (wall forces stay below 0.5 N).

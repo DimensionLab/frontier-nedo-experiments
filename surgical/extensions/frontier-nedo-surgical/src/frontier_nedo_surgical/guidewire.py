@@ -130,6 +130,7 @@ class BarrierLumen(ObstacleContact):
         friction_velocity: float = 1e-3,
         label: str = "lumen",
         kind: str = "log",
+        window: int = 0,
     ) -> None:
         super().__init__(
             obstacles,
@@ -144,6 +145,7 @@ class BarrierLumen(ObstacleContact):
         if kind not in ("log", "cubic"):
             raise ValueError(f"barrier kind must be 'log' or 'cubic', not {kind!r}")
         self.kind = kind
+        self.window = int(window)
 
     def _profile(self, d: torch.Tensor) -> torch.Tensor:
         return cubic_barrier(d, self.dhat) if self.kind == "cubic" else barrier(d, self.dhat)
@@ -152,7 +154,23 @@ class BarrierLumen(ObstacleContact):
         return cubic_slope(d, self.dhat) if self.kind == "cubic" else barrier_slope(d, self.dhat)
 
     def distances(self, x: torch.Tensor, ctx: StepContext, previous: bool = False) -> torch.Tensor:
+        if self._windowed(ctx) and not previous and self.base(ctx) is None:
+            return self.gap_normal(x[self.vertices], ctx)[0]
         return super().distances(x, ctx, previous) - self.rod_radius
+
+    def _windowed(self, ctx: StepContext) -> bool:
+        return f"{self.name}/window" in ctx.lagged and len(self.obstacles) == 1
+
+    def _window_start(self, p: torch.Tensor, ctx: StepContext) -> torch.Tensor:
+        """Per contact vertex, the first of the ``window`` centreline segments around its
+        nearest one (all segments searched)."""
+        a, ab, ab2 = self._segments(0, p.dtype, p.device)
+        q = p - self.obstacles[0].offset(ctx)
+        ap = q[:, None, :] - a[None]
+        s = ((ap * ab[None]).sum(-1) / ab2[None]).clamp(0, 1)
+        nearest = safe_norm(ap - s[..., None] * ab[None]).argmin(-1)
+        last = a.shape[0] - self.window
+        return (nearest - self.window // 2).clamp(0, last)
 
     def _segments(
         self, i: int, dtype: torch.dtype, device: torch.device
@@ -169,10 +187,35 @@ class BarrierLumen(ObstacleContact):
             cache[key] = (line[:-1], ab, (ab * ab).sum(-1).clamp_min(1e-30))
         return cache[key]
 
-    def gap_normal(self, p: torch.Tensor, ctx: StepContext) -> tuple[torch.Tensor, torch.Tensor]:
+    def gap_normal(
+        self, p: torch.Tensor, ctx: StepContext, rows: torch.Tensor | None = None
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Surface gap (m) of points ``p`` and the unit direction in which it grows (toward
         the tube axis), from the nearest point of the nearest tube centreline. Tensor
-        operations only."""
+        operations only.
+
+        After :meth:`lag` has set a window (``window`` > 0), only the ``window`` segments
+        around each contact vertex's nearest one at the anchor are searched. ``p`` are then
+        the contact vertices, those of ``rows`` (indices into them), or several copies of
+        either stacked."""
+        start = ctx.lagged.get(f"{self.name}/window")
+        if start is not None and len(self.obstacles) == 1:
+            start = start if rows is None else start[rows]
+            if p.shape[0] != start.shape[0]:
+                start = start.repeat(p.shape[0] // start.shape[0])
+            o = self.obstacles[0]
+            a, ab, ab2 = self._segments(0, p.dtype, p.device)
+            idx = start[:, None] + torch.arange(self.window, device=p.device)
+            a, ab, ab2 = a[idx], ab[idx], ab2[idx]  # (P, W, 3), (P, W, 3), (P, W)
+            ap = (p - o.offset(ctx))[:, None, :] - a
+            s = ((ap * ab).sum(-1) / ab2).clamp(0, 1)
+            off = ap - s[..., None] * ab
+            dist = safe_norm(off)
+            k = dist.argmin(-1)
+            r = off.gather(1, k[:, None, None].expand(-1, 1, 3)).squeeze(1)
+            dmin = dist.gather(1, k[:, None]).squeeze(1)
+            gap = float(o.params["radius"]) - dmin - self.rod_radius
+            return gap, -r / dmin.clamp_min(1e-12)[:, None]
         gaps, normals = [], []
         for i, o in enumerate(self.obstacles):
             q = p - o.offset(ctx)
@@ -197,6 +240,14 @@ class BarrierLumen(ObstacleContact):
         return self.k * self._slope(d)
 
     def lag(self, x: torch.Tensor, ctx: StepContext) -> None:
+        key = f"{self.name}/window"
+        ctx.lagged.pop(key, None)
+        if (
+            0 < self.window < self._segments(0, x.dtype, x.device)[0].shape[0]
+            and len(self.obstacles) == 1
+            and self.base(ctx) is None
+        ):
+            ctx.lagged[key] = self._window_start(x[self.vertices].detach(), ctx)
         if not frictional(self.mu) or not self.obstacles:
             return
         p = x[self.vertices].detach().requires_grad_(True)
@@ -406,7 +457,7 @@ class FramedRod:
 
     def twist_angle(self, x: torch.Tensor) -> torch.Tensor:
         """Twist of each interior vertex from rest (rad)."""
-        tw = self._twist(x) - self.twist0.to(x.dtype)
+        tw = self._twist(x) - self.twist0.to(x)
         return torch.atan2(torch.sin(tw), torch.cos(tw))
 
     def tip_frame(self, x: torch.Tensor) -> torch.Tensor:
@@ -416,7 +467,7 @@ class FramedRod:
     def fields(self, x: torch.Tensor, ctx: StepContext) -> dict[str, torch.Tensor]:
         kb, _, _ = self._bend_frames(x)
         curv = x.new_zeros(x.shape[0])
-        curv[self.chain[1:-1]] = safe_norm(kb) / self.voronoi.to(x.dtype)
+        curv[self.chain[1:-1]] = safe_norm(kb) / self.voronoi.to(x)
         twist = x.new_zeros(x.shape[0])
         twist[self.chain[1:-1]] = self.twist_angle(x)
         return {"curvature": curv, "twist": twist}
@@ -607,6 +658,7 @@ class GuidewireProblem(Problem):
         gap: torch.Tensor,
         ctx: StepContext,
         subset: bool = True,
+        rows: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Per vertex, the scale (1, 1/2, 1/4 or 1/8) that halves the move while it ends below
         a quarter of the old gap, at most three times, and the gap at that scale.
@@ -626,10 +678,10 @@ class GuidewireProblem(Problem):
             g_new = gap.clone()
             if bool(near.any()):
                 idx = near.nonzero().squeeze(1)
-                s_near, g_near = self._halvings(lumen, p[idx], u[idx], gap[idx], ctx, False)
+                s_near, g_near = self._halvings(lumen, p[idx], u[idx], gap[idx], ctx, False, idx)
                 scale[idx], g_new[idx] = s_near, g_near
             return scale, g_new
-        g_all, _ = lumen.gap_normal(torch.cat([p + c * u for c in scales]), ctx)
+        g_all, _ = lumen.gap_normal(torch.cat([p + c * u for c in scales]), ctx, rows)
         g_all = g_all.view(len(scales), -1)
         short = g_all < 0.25 * gap[None]
         g_new = g_all[3]
@@ -859,6 +911,7 @@ def guidewire_insertion(params: dict[str, Any], gen: torch.Generator) -> Problem
         stiffness=stiffness,
         friction=pick(params, "friction", gen, 0.05, 0.15),
         kind=kind,
+        window=int(params.get("contact_window", 0)),
     )
 
     speed = pick(params, "speed", gen, 0.005, 0.05, log=True)
@@ -907,7 +960,7 @@ def guidewire_insertion(params: dict[str, Any], gen: torch.Generator) -> Problem
 
     def curvature(x: torch.Tensor, ctx: StepContext) -> torch.Tensor:
         kb, _, _ = rod._bend_frames(x)
-        return (safe_norm(kb) / rod.voronoi.to(x.dtype)).max()
+        return (safe_norm(kb) / rod.voronoi.to(x)).max()
 
     steps = int(params.get("steps", 90))
     # tensors, not floats, so an exported step can trace them (NeDO converts either)

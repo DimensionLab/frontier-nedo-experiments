@@ -29,3 +29,8 @@ name = "train-guidewire-long"
 config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical-guidewire-long.yaml"
 description = "fine-tune of the shipped guidewire model for 600-step insertions at 5-50 mm/s, learned updates only"
 
+
+[[run]]
+name = "speed-guidewire"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/guidewire-speed.yaml"
+description = "how fast the guidewire steps: eager, compiled and ONNX learned steps against L-BFGS and Newton, on the environment's CPU and GPU"
