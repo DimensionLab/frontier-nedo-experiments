@@ -140,6 +140,10 @@ cushion contact (`contact.cushion_exclude` in `occupant.yaml`).
   without flexion stiffness or damping, a prescribed belted chest, no seat, arms or legs.
   Head acceleration is dominated by the neck when the chest stops; it is not an injury
   criterion.
+- `airbag/occupant` over 40 ms (`occupant_resolution` 7, 10 mm clearance): from about 16 ms
+  the soft thorax collapses into spikes and the head deforms, although the solver accepts
+  the steps. The numbers below for this problem cover its first 6 ms. Its interactive
+  example is withdrawn.
 - `airbag/dummy`: rigid links, joint stiffnesses chosen rather than fitted to a test
   device, a one-node chest, no seat-foam or belt webbing mesh. Its injury values are
   screening values for comparing designs, not certification numbers.

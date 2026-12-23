@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The interactive example of the airbag extension: an occupant loading an inflated, venting
-driver airbag (``frontier.examples`` entry point).
+"""The interactive example of the airbag extension (``frontier.examples`` entry point):
+withdrawn, :func:`examples` returns none.
+
+:data:`AIRBAG`, an occupant's soft head and thorax loading an inflated, venting driver
+airbag, is wrong over its 40 ms: from about 16 ms the thorax's elements collapse into spikes
+and the head deforms, while the steps are accepted. The spec stays here so that
+the fault can be reproduced; it goes back into the gallery when its whole run keeps every
+element's volume.
 
 It runs the shipped default (:mod:`frontier_nedo_airbag.learned`): the shipped model, four
 substeps per time step, float64 state, learned updates until the residual falls to 1e-3 of
@@ -198,5 +204,6 @@ AIRBAG = ExampleSpec(
 
 
 def examples() -> list[ExampleSpec]:
-    """The examples of ``frontier-nedo-airbag`` (the ``frontier.examples`` entry point)."""
-    return [AIRBAG]
+    """The examples of ``frontier-nedo-airbag`` (the ``frontier.examples`` entry point):
+    none, :data:`AIRBAG` is withdrawn (see the module's text)."""
+    return []

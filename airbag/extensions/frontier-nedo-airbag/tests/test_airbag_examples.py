@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The interactive examples: each runs three frames at its coarse level and writes a valid
-web rollout (.frr); the specs list, validate and name a shipped model with its card."""
+"""The interactive example is withdrawn from the gallery; its spec still lists, validates,
+names a shipped model with its card, and runs three frames at its coarse level into a valid
+web rollout (.frr)."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from frontier.solvers import registry
 from frontier_nedo.examples import card
 
 from frontier_nedo_airbag import PROBLEMS
-from frontier_nedo_airbag.examples import examples
+from frontier_nedo_airbag.examples import AIRBAG, examples
 
 registry.register(registry.PROBLEMS, "airbag", PROBLEMS)  # also before installation
 
@@ -25,8 +26,13 @@ SLOW = {"airbag"}
 def _cases() -> list[object]:
     return [
         pytest.param(s, id=s.id, marks=[pytest.mark.slow] if s.id in SLOW else [])
-        for s in examples()
+        for s in (AIRBAG,)
     ]
+
+
+def test_withdrawn_example_is_not_in_the_gallery() -> None:
+    # its thorax collapses from about 16 ms: see the text of frontier_nedo_airbag.examples
+    assert examples() == []
 
 
 @pytest.mark.parametrize("spec", _cases())
