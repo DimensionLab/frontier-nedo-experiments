@@ -1,0 +1,26 @@
+# NeDO harness example: a Frontier project as code (docs: howto/project-as-code).
+# `frontier projects sync` opens it on the server you are signed in to;
+# `frontier projects run <run>` starts a run, `--on cloud` on a cloud GPU.
+
+[project]
+name = "NeDO harness example"
+description = "Cable, hose and wiring-harness routing: slack, bundles, clips and contact with chassis walls and moving parts."
+
+# the Neural Deformation Optimizer, as published
+[[extension]]
+source = "https://github.com/DimensionLab/frontier-nedo"
+
+# this project's own problems and scenes: edit them, or fork NeDO next to them
+[[extension]]
+path = "extensions/frontier-nedo-harness"
+
+[[run]]
+name = "train"
+config = "extensions/frontier-nedo-harness/src/frontier_nedo_harness/configs/harness.yaml"
+description = "wire bundles, branched harnesses and hoses with clips, against walls and moving parts"
+
+# door harness variants for the 1200-step film (learned updates only, cubic barrier)
+[[run]]
+name = "door-deep"
+config = "extensions/frontier-nedo-harness/src/frontier_nedo_harness/configs/harness-door-deep.yaml"
+description = "a new three-block pooled network for the door, deep iteration budgets"

@@ -1,0 +1,44 @@
+schema = 1
+id = "frontier-nedo-industrial"
+kind = "problem"
+name = "Industrial learned-solver problems"
+version = "0.1.0"
+licence = "Apache-2.0"
+data_model_version = "1.1"
+description = "Composites draping, seals, fracture, structures, magnetics, membranes and hybrid FSI problems for NeDO-style learned solvers."
+
+[api]
+problems = ">=1,<2"
+
+[problems]
+industrial = "frontier_nedo_industrial.scenarios:PROBLEMS"
+
+[templates.ls-composites]
+title = "Composite draping"
+summary = "Learned solver for woven prepreg formed over a mould. Gives the shear angle map, wrinkle indicator and draw-in."
+board = "learned-solver"
+config = "industrial/composites"
+
+[templates.ls-seals]
+title = "Seal design"
+summary = "Learned solver for elastomer seals compressed into a groove. Gives compression force per length, contact pressure and width."
+board = "learned-solver"
+config = "industrial/seals"
+
+[templates.ls-structures]
+title = "Interactive structural design"
+summary = "Learned solver that relaxes a density-weighted design domain to equilibrium within a topology optimisation loop. Gives compliance and the density field."
+board = "learned-solver"
+config = "industrial/structures"
+
+[templates.ls-magnetics]
+title = "Magnetic actuator"
+summary = "Learned solver for elastic parts with embedded magnets in an applied field. Gives tip deflection and contact closure."
+board = "learned-solver"
+config = "industrial/magnetics"
+
+[templates.ls-membrane]
+title = "Membrane under wind load"
+summary = "Learned solver for a flexible membrane loaded by wind pressure, coupled per time step. Gives deflection and the load history."
+board = "learned-solver"
+config = "industrial/membrane"

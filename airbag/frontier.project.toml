@@ -1,0 +1,40 @@
+# NeDO airbag example: a Frontier project as code (docs: howto/project-as-code).
+# `frontier projects sync` opens it on the server you are signed in to;
+# `frontier projects run <run>` starts a run, `--on cloud` on a cloud GPU.
+
+[project]
+name = "NeDO airbag example"
+description = "Driver airbag deployment against an occupant: folded-cushion inflation with an inflator fill curve and vents, head and thorax contact, out-of-position cases. A learned solver checked against a float64 reference."
+
+# the Neural Deformation Optimizer, as published
+[[extension]]
+source = "https://github.com/DimensionLab/frontier-nedo"
+
+# this project's own problems and scenes: edit them, or fork NeDO next to them
+[[extension]]
+path = "extensions/frontier-nedo-airbag"
+
+[[run]]
+name = "train"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag.yaml"
+description = "GPU training: airbag inflation, deployment and occupant head/thorax contact"
+
+[[run]]
+name = "train-cpu"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-cpu.yaml"
+description = "the same on a CPU, for a laptop"
+
+[[run]]
+name = "train-dummy"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy.yaml"
+description = "airbag and a belted, seated occupant dummy in a frontal crash (GPU)"
+
+[[run]]
+name = "train-dummy-cpu"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-cpu.yaml"
+description = "airbag and dummy, CPU smoke training"
+
+[[run]]
+name = "train-dummy-finetune"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-finetune.yaml"
+description = "the shipped airbag-dummy model fine-tuned on whole deployments (GPU)"

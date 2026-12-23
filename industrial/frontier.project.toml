@@ -1,0 +1,65 @@
+# NeDO industrial example: a Frontier project as code (docs: howto/project-as-code).
+# `frontier projects sync` opens it on the server you are signed in to;
+# `frontier projects run <run>` starts a run, `--on cloud` on a cloud GPU.
+
+[project]
+name = "NeDO industrial example"
+description = "Seals, composites, membranes and structures, and hybrid fluid-structure interaction: a field surrogate coupled to the learned structural solver for solar trackers and soft grippers."
+
+# the Neural Deformation Optimizer, as published
+[[extension]]
+source = "https://github.com/DimensionLab/frontier-nedo"
+
+# this project's own problems and scenes: edit them, or fork NeDO next to them
+[[extension]]
+path = "extensions/frontier-nedo-industrial"
+
+[[run]]
+name = "membrane"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/membrane.yaml"
+description = "prestressed membranes under follower pressure"
+
+[[run]]
+name = "tracker"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/tracker.yaml"
+description = "solar tracker tables on a flexible torque tube at stow angles under wind"
+
+[[run]]
+name = "tracker-surrogate"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/tracker_surrogate.yaml"
+description = "wind-pressure surrogate for the tracker (hybrid FSI)"
+
+[[run]]
+name = "gripper"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/gripper.yaml"
+description = "fibre-reinforced silicone fingers inflated by gas"
+
+[[run]]
+name = "gripper-surrogate"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/gripper_surrogate.yaml"
+description = "pressure surrogate for the gripper (hybrid FSI)"
+
+[[run]]
+name = "composites"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/composites.yaml"
+description = "punch forming of woven blanks"
+
+[[run]]
+name = "seals"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/seals.yaml"
+description = "O-ring, lip seal and hollow door seal compressed in load steps"
+
+[[run]]
+name = "structures"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/structures.yaml"
+description = "SIMP design domains with moving loads and supports"
+
+[[run]]
+name = "magnetics"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/magnetics.yaml"
+description = "equilibrium under applied fields, dipoles, gap reluctance and Lorentz forces"
+
+[[run]]
+name = "mixed"
+config = "extensions/frontier-nedo-industrial/src/frontier_nedo_industrial/configs/mixed.yaml"
+description = "structures, magneto-active actuators, relay blades, busbars and membranes together"

@@ -1,0 +1,26 @@
+schema = 1
+id = "frontier-nedo-airbag"
+kind = "solver"
+name = "Airbag deployment and occupant contact"
+version = "0.1.0"
+licence = "Apache-2.0"
+data_model_version = "1.1"
+description = "Driver airbag problems for the Neural Deformation Optimizer: folded-cushion inflation with vents, head and thorax soft-tissue contact, out-of-position deployment."
+
+[api]
+problems = ">=1,<2"
+
+[problems]
+airbag = "frontier_nedo_airbag.scenarios:PROBLEMS"
+
+[templates.ls-airbag]
+title = "Airbag deployment"
+summary = "Learned solver for a fabric cushion inflated by gas loading a soft-tissue head and torso. Gives cushion pressure, contact force and tissue strain over time."
+board = "learned-solver"
+config = "airbag/airbag"
+
+[templates.ls-airbag-dummy]
+title = "Airbag and occupant"
+summary = "Learned solver for a driver airbag deploying against a belted, seated occupant dummy in a frontal crash. Gives cushion pressure, head and chest contact force, and the dummy's motion over time."
+board = "learned-solver"
+config = "airbag/airbag-dummy"

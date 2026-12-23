@@ -1,0 +1,36 @@
+# NeDO surgical example: a Frontier project as code (docs: howto/project-as-code).
+# `frontier projects sync` opens it on the server you are signed in to;
+# `frontier projects run <run>` starts a run, `--on cloud` on a cloud GPU.
+
+[project]
+name = "NeDO surgical example"
+description = "Real-time soft tissue, organ probing and catheter/guidewire insertion with penetration-free contact, for a workstation or WebGPU."
+
+# the Neural Deformation Optimizer, as published
+[[extension]]
+source = "https://github.com/DimensionLab/frontier-nedo"
+
+# this project's own problems and scenes: edit them, or fork NeDO next to them
+[[extension]]
+path = "extensions/frontier-nedo-surgical"
+
+[[run]]
+name = "train"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical.yaml"
+description = "soft tissue under instruments, wires in vessels and sutures"
+
+[[run]]
+name = "train-guidewire"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical-guidewire.yaml"
+description = "guidewire with bending and twist pushed and rolled through a curved vessel"
+
+[[run]]
+name = "train-guidewire-long"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/surgical-guidewire-long.yaml"
+description = "fine-tune of the shipped guidewire model for 600-step insertions at 5-50 mm/s, learned updates only"
+
+
+[[run]]
+name = "speed-guidewire"
+config = "extensions/frontier-nedo-surgical/src/frontier_nedo_surgical/configs/guidewire-speed.yaml"
+description = "how fast the guidewire steps: eager, compiled and ONNX learned steps against L-BFGS and Newton, on the environment's CPU and GPU"

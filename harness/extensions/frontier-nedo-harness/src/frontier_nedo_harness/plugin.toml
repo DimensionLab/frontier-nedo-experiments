@@ -1,0 +1,20 @@
+schema = 1
+id = "frontier-nedo-harness"
+kind = "solver"
+name = "Harness routing"
+version = "0.1.0"
+licence = "Apache-2.0"
+data_model_version = "1.1"
+description = "Cable, hose and wiring-harness routing: clips, ties, contact with walls and moving parts, packaging outputs."
+
+[api]
+problems = ">=1,<2"
+
+[problems]
+harness = "frontier_nedo_harness.scenarios:PROBLEMS"
+
+[templates.ls-harness]
+title = "Harness routing"
+summary = "Learned solver for cables, hoses and harness bundles: sag, clips, contact with walls and moving parts. Gives clearance, bend radius and clip loads."
+board = "learned-solver"
+config = "harness/harness"

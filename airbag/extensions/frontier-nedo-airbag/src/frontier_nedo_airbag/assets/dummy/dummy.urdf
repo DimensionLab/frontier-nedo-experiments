@@ -1,0 +1,451 @@
+<?xml version="1.0"?>
+<robot name="seated_occupant_dummy">
+  <!-- Seated occupant dummy (generic 50th-percentile male). Own geometry from public anthropometry; not certified. The zero pose is the seated driving posture; joints rotate about the link y axis (lateral). Stiffness and damping: joints.yaml (scene format sidecar) and occupant.yaml (airbag extension). -->
+  <material name="dummy_vinyl"><color rgba="0.93 0.8 0.55 1"/></material>
+  <material name="dummy_jacket"><color rgba="0.08 0.08 0.09 1"/></material>
+  <material name="steel"><color rgba="0.62 0.63 0.65 1"/></material>
+  <material name="rubber"><color rgba="0.03 0.03 0.03 1"/></material>
+  <material name="target_yellow"><color rgba="0.98 0.78 0.05 1"/></material>
+  <material name="target_black"><color rgba="0.01 0.01 0.01 1"/></material>
+  <link name="pelvis">
+    <inertial>
+      <origin xyz="-0.03 0 0.04" rpy="0 0 0"/>
+      <mass value="8.7126"/>
+      <inertia ixx="0.069955" ixy="0" ixz="0" iyy="0.056153" iyz="0" izz="0.06373"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/pelvis_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/pelvis_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/pelvis_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/pelvis_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.035 0 0.03" rpy="-1.5708 1.5708 0"/>
+      <geometry><capsule radius="0.105" length="0.17" height="0.17"/></geometry>
+    </collision>
+  </link>
+  <link name="abdomen">
+    <inertial>
+      <origin xyz="0 0 0.09" rpy="0 0 0"/>
+      <mass value="12.737"/>
+      <inertia ixx="0.13743" ixy="0" ixz="0" iyy="0.086771" iyz="0" izz="0.12956"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/abdomen_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/abdomen_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.01 0 0.09" rpy="-1.5708 1.5708 0"/>
+      <geometry><capsule radius="0.1" length="0.14" height="0.14"/></geometry>
+    </collision>
+  </link>
+  <link name="thorax">
+    <inertial>
+      <origin xyz="-0.02 0 0.14" rpy="0 0 0"/>
+      <mass value="11.999"/>
+      <inertia ixx="0.55361" ixy="0" ixz="0" iyy="0.22258" iyz="0" izz="0.46898"/>
+    </inertial>
+    <visual name="jacket">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thorax_jacket.obj"/></geometry>
+      <material name="dummy_jacket"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thorax_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thorax_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thorax_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thorax_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.03 0.065 0.13" rpy="0 -0 0"/>
+      <geometry><capsule radius="0.1" length="0.18" height="0.18"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.03 -0.065 0.13" rpy="0 -0 0"/>
+      <geometry><capsule radius="0.1" length="0.18" height="0.18"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.03 0 0.26" rpy="-1.5708 1.5708 0"/>
+      <geometry><capsule radius="0.07" length="0.24" height="0.24"/></geometry>
+    </collision>
+  </link>
+  <link name="neck">
+    <inertial>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <mass value="0.9132"/>
+      <inertia ixx="0.00082188" ixy="0" ixz="0" iyy="0.00082188" iyz="0" izz="0.00036528"/>
+    </inertial>
+    <visual name="rubber">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/neck_rubber.obj"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/neck_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.05" rpy="0 -0 0"/>
+      <geometry><capsule radius="0.045" length="0.08" height="0.08"/></geometry>
+    </collision>
+  </link>
+  <link name="head">
+    <inertial>
+      <origin xyz="0.02 0 0.07" rpy="0 0 0"/>
+      <mass value="4.5"/>
+      <inertia ixx="0.024373" ixy="0" ixz="0" iyy="0.026294" iyz="0" izz="0.018105"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/head_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/head_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/head_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0.02 0 0.0725" rpy="0 -0 0"/>
+      <geometry><capsule radius="0.085" length="0.075" height="0.075"/></geometry>
+    </collision>
+  </link>
+  <link name="upper_arm_l">
+    <inertial>
+      <origin xyz="0 0 -0.12" rpy="0 0 0"/>
+      <mass value="2.1138"/>
+      <inertia ixx="0.013625" ixy="0" ixz="0" iyy="0.012138" iyz="0" izz="0.0041875"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_l_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_l_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_l_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_l_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.14" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.045" length="0.22" height="0.22"/></geometry>
+    </collision>
+  </link>
+  <link name="lower_arm_l">
+    <inertial>
+      <origin xyz="0 0 -0.16" rpy="0 0 0"/>
+      <mass value="1.7394"/>
+      <inertia ixx="0.017172" ixy="0" ixz="0" iyy="0.015831" iyz="0" izz="0.0033005"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/lower_arm_l_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.13" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.04" length="0.24" height="0.24"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 -0.33" rpy="0 0 0"/>
+      <geometry><sphere radius="0.045"/></geometry>
+    </collision>
+  </link>
+  <link name="thigh_l">
+    <inertial>
+      <origin xyz="0 0 -0.18" rpy="0 0 0"/>
+      <mass value="11.045"/>
+      <inertia ixx="0.2131" ixy="0" ixz="0" iyy="0.2131" iyz="0" izz="0.043709"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_l_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_l_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_l_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_l_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.205" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.075" length="0.35" height="0.35"/></geometry>
+    </collision>
+  </link>
+  <link name="shin_l">
+    <inertial>
+      <origin xyz="0.02 0 -0.25" rpy="0 0 0"/>
+      <mass value="4.446"/>
+      <inertia ixx="0.054454" ixy="0" ixz="0" iyy="0.051922" iyz="0" izz="0.0088843"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/shin_l_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="rubber">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/shin_l_rubber.obj"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.19" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.05" length="0.34" height="0.34"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.085 0 -0.479" rpy="3.14159 1.16801 3.14159"/>
+      <geometry><capsule radius="0.04" length="0.25001" height="0.25001"/></geometry>
+    </collision>
+  </link>
+  <link name="upper_arm_r">
+    <inertial>
+      <origin xyz="0 0 -0.12" rpy="0 0 0"/>
+      <mass value="2.1138"/>
+      <inertia ixx="0.013625" ixy="0" ixz="0" iyy="0.012138" iyz="0" izz="0.0041875"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_r_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_r_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_r_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/upper_arm_r_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.14" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.045" length="0.22" height="0.22"/></geometry>
+    </collision>
+  </link>
+  <link name="lower_arm_r">
+    <inertial>
+      <origin xyz="0 0 -0.16" rpy="0 0 0"/>
+      <mass value="1.7394"/>
+      <inertia ixx="0.017172" ixy="0" ixz="0" iyy="0.015831" iyz="0" izz="0.0033005"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/lower_arm_r_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.13" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.04" length="0.24" height="0.24"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 -0.33" rpy="0 0 0"/>
+      <geometry><sphere radius="0.045"/></geometry>
+    </collision>
+  </link>
+  <link name="thigh_r">
+    <inertial>
+      <origin xyz="0 0 -0.18" rpy="0 0 0"/>
+      <mass value="11.045"/>
+      <inertia ixx="0.2131" ixy="0" ixz="0" iyy="0.2131" iyz="0" izz="0.043709"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_r_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="hardware">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_r_hardware.obj"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="target_yellow">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_r_target_yellow.obj"/></geometry>
+      <material name="target_yellow"/>
+    </visual>
+    <visual name="target_black">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/thigh_r_target_black.obj"/></geometry>
+      <material name="target_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.205" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.075" length="0.35" height="0.35"/></geometry>
+    </collision>
+  </link>
+  <link name="shin_r">
+    <inertial>
+      <origin xyz="0.02 0 -0.25" rpy="0 0 0"/>
+      <mass value="4.446"/>
+      <inertia ixx="0.054454" ixy="0" ixz="0" iyy="0.051922" iyz="0" izz="0.0088843"/>
+    </inertial>
+    <visual name="skin">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/shin_r_skin.obj"/></geometry>
+      <material name="dummy_vinyl"/>
+    </visual>
+    <visual name="rubber">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/shin_r_rubber.obj"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.19" rpy="3.14159 -0 3.14159"/>
+      <geometry><capsule radius="0.05" length="0.34" height="0.34"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.085 0 -0.479" rpy="3.14159 1.16801 3.14159"/>
+      <geometry><capsule radius="0.04" length="0.25001" height="0.25001"/></geometry>
+    </collision>
+  </link>
+  <joint name="lumbar_lower" type="revolute">
+    <parent link="pelvis"/>
+    <child link="abdomen"/>
+    <origin xyz="-0.03 0 0.12" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.5" upper="0.5" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="lumbar_upper" type="revolute">
+    <parent link="abdomen"/>
+    <child link="thorax"/>
+    <origin xyz="0 0 0.18" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.5" upper="0.5" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="neck_lower" type="revolute">
+    <parent link="thorax"/>
+    <child link="neck"/>
+    <origin xyz="-0.03 0 0.32" rpy="0 0.261799 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.062" upper="0.7382" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="neck_upper" type="revolute">
+    <parent link="neck"/>
+    <child link="head"/>
+    <origin xyz="0 0 0.1" rpy="0 0.0872665 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6873" upper="0.5127" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="shoulder_l" type="revolute">
+    <parent link="thorax"/>
+    <child link="upper_arm_l"/>
+    <origin xyz="-0.03 0.19 0.26" rpy="0 -0.299474 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.701" upper="1.099" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="elbow_l" type="revolute">
+    <parent link="upper_arm_l"/>
+    <child link="lower_arm_l"/>
+    <origin xyz="0 0 -0.28" rpy="0 -1.27708 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.223" upper="1.277" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="hip_l" type="revolute">
+    <parent link="pelvis"/>
+    <child link="thigh_l"/>
+    <origin xyz="0 0.085 0" rpy="0 -1.39626 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8037" upper="1.896" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="knee_l" type="revolute">
+    <parent link="thigh_l"/>
+    <child link="shin_l"/>
+    <origin xyz="0 0 -0.42" rpy="0 0.959931 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.9599" upper="1.44" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="shoulder_r" type="revolute">
+    <parent link="thorax"/>
+    <child link="upper_arm_r"/>
+    <origin xyz="-0.03 -0.19 0.26" rpy="0 -0.299474 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.701" upper="1.099" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="elbow_r" type="revolute">
+    <parent link="upper_arm_r"/>
+    <child link="lower_arm_r"/>
+    <origin xyz="0 0 -0.28" rpy="0 -1.27708 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.223" upper="1.277" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="hip_r" type="revolute">
+    <parent link="pelvis"/>
+    <child link="thigh_r"/>
+    <origin xyz="0 -0.085 0" rpy="0 -1.39626 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.8037" upper="1.896" effort="1000" velocity="50"/>
+  </joint>
+  <joint name="knee_r" type="revolute">
+    <parent link="thigh_r"/>
+    <child link="shin_r"/>
+    <origin xyz="0 0 -0.42" rpy="0 0.959931 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.9599" upper="1.44" effort="1000" velocity="50"/>
+  </joint>
+</robot>

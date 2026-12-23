@@ -1,0 +1,71 @@
+# Learned iterative solver for driver airbag deployment against a soft-tissue occupant
+# (frontier-nedo-airbag). Trained on the implicit-Euler potential alone: no dataset.
+#
+# Curriculum against drift. A first model trained on full deployments only (PR 140) was
+# close to the reference per step but drifted over 70 ms once the torso loaded the cushion:
+# each step stopped short of equilibrium and the shortfall acted like extra stiffness. Here
+# `airbag/occupant` starts with an inflated cushion and the occupant moving into it, so
+# contact-loaded states make up most of the training pool from the first step, horizons go
+# to 128 steps (64 ms), and 30-iteration budgets are sampled. Evaluation runs every case
+# with the fallback (a step the learned solver leaves above 5 % of its starting residual goes
+# to L-BFGS) and reports the fallback rate and error quantiles against the float64
+# reference; `python -m frontier_nedo_airbag.study` adds the full-trajectory drift.
+task: learned_solver
+name: airbag
+description: Driver airbag inflation, deployment and occupant head/thorax contact; design screening.
+solver: {name: nedo, params: {width: 96, depth: 1, history: 1}}
+scenarios:
+  - {name: airbag/occupant, weight: 3.0}
+  - {name: airbag/deploy, weight: 2.0}
+  - {name: airbag/out_of_position, weight: 1.0}
+  - {name: airbag/inflation, weight: 1.0}
+train:
+  steps: 30000
+  batch_size: 8
+  pool_size: 16
+  lr: 3.0e-4
+  warmup_steps: 500
+  iteration_budgets: [10, 15, 20, 30]
+  horizons: [1, 2, 4, 8, 16, 32, 64, 128]
+  horizon_unlock_steps: 1500
+  horizon_max_active: 5
+  curriculum_steps: 3000
+  device: cpu  # set to cuda on a GPU target
+  eval_every: 5000
+  save_every: 1000
+  max_minutes: 240
+  out_dir: runs/learned-solver/airbag
+  # To fine-tune an existing airbag or general NeDO checkpoint instead, set init_from and
+  # lower lr to 1e-4 or less (a short CPU fine-tune at lr 3e-4 and batch 4 made a trained
+  # model worse).
+eval:
+  cases:
+    - name: inflation
+      scenario: airbag/inflation
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, column_angle: 22.0, tissue_mu: 8.0e3, friction: 0.4, fold_compression: 0.6, pleat_columns: 1}
+      steps: 100
+      iterations: 15
+      fallback: 0.05
+      tolerance: 2.0e-3
+    - name: nominal
+      scenario: airbag/deploy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, column_angle: 22.0, tissue_mu: 8.0e3, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, hub_distance: 0.30, chest_excursion: 0.14}
+      steps: 140
+      iterations: 15
+      fallback: 0.05
+      tolerance: 2.0e-3
+    - name: occupant
+      scenario: airbag/occupant
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, column_angle: 22.0, tissue_mu: 8.0e3, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, chest_excursion: 0.14, inflated_angle: 1.0, initial_gauge_kpa: 30.0, start_time: 0.03, clearance: 0.01}
+      steps: 80
+      iterations: 15
+      fallback: 0.05
+      tolerance: 2.0e-3
+    - name: out-of-position
+      scenario: airbag/out_of_position
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, column_angle: 22.0, tissue_mu: 8.0e3, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, hub_distance: 0.14, chest_excursion: 0.18}
+      steps: 100
+      iterations: 15
+      fallback: 0.05
+      tolerance: 2.0e-3
+logging: {project: Airbag deployment screening}

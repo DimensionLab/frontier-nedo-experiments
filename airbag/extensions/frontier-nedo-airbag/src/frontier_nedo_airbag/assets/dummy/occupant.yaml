@@ -1,0 +1,148 @@
+# Airbag extension data for dummy.urdf: nonlinear neck, joint penalties, the sternum
+# (chest deflection), contact, landmarks for belt and hands, looks. README.md.
+frontier: 1
+about: 'Seated occupant dummy (generic 50th-percentile male), airbag extension data:
+  what joints.yaml cannot say. Points are in the named link''s frame (m).'
+rigid:
+  frequency_hz: 400.0
+joint_defaults:
+  position_stiffness: 5000000.0
+  limit_stiffness: 2000.0
+joints:
+  neck_lower:
+    extension_stiffness: 20.0
+    cubic: 100.0
+  neck_upper:
+    extension_stiffness: 20.0
+    cubic: 100.0
+chest:
+  link: thorax
+  point:
+  - 0.075
+  - 0.0
+  - 0.14
+  axis:
+  - 1.0
+  - 0.0
+  - 0.0
+  mass: 0.45
+  stiffness: 60000.0
+  cubic: 12000000.0
+  damping: 500.0
+  transverse_stiffness: 1000000.0
+  plate:
+    half_width: 0.06
+    radius: 0.035
+contact:
+  stiffness: 5000000.0
+  radius: 0.006
+  cushion_exclude:
+  - lower_arm_l
+  - lower_arm_r
+landmarks:
+  shoulder_belt_l:
+    link: thorax
+    point:
+    - 0.0
+    - 0.1
+    - 0.31
+  shoulder_belt_r:
+    link: thorax
+    point:
+    - 0.0
+    - -0.1
+    - 0.31
+  lower_chest_l:
+    link: thorax
+    point:
+    - 0.04
+    - 0.1
+    - 0.04
+  lower_chest_r:
+    link: thorax
+    point:
+    - 0.04
+    - -0.1
+    - 0.04
+  hip_belt_l:
+    link: pelvis
+    point:
+    - 0.05
+    - 0.15
+    - 0.0
+  hip_belt_r:
+    link: pelvis
+    point:
+    - 0.05
+    - -0.15
+    - 0.0
+  hand_l:
+    link: lower_arm_l
+    point:
+    - 0.0
+    - 0.0
+    - -0.33
+  hand_r:
+    link: lower_arm_r
+    point:
+    - 0.0
+    - 0.0
+    - -0.33
+  head_cg:
+    link: head
+    point:
+    - 0.02
+    - 0.0
+    - 0.07
+looks:
+  pelvis:
+  - dummy_vinyl
+  - steel
+  - target_yellow
+  - target_black
+  abdomen:
+  - dummy_vinyl
+  - steel
+  thorax:
+  - dummy_jacket
+  - steel
+  - target_yellow
+  - target_black
+  - dummy_vinyl
+  neck:
+  - rubber
+  - steel
+  head:
+  - dummy_vinyl
+  - target_yellow
+  - target_black
+  upper_arm_l:
+  - dummy_vinyl
+  - steel
+  - target_yellow
+  - target_black
+  lower_arm_l:
+  - dummy_vinyl
+  thigh_l:
+  - dummy_vinyl
+  - steel
+  - target_yellow
+  - target_black
+  shin_l:
+  - dummy_vinyl
+  - rubber
+  upper_arm_r:
+  - dummy_vinyl
+  - steel
+  - target_yellow
+  - target_black
+  lower_arm_r:
+  - dummy_vinyl
+  thigh_r:
+  - dummy_vinyl
+  - steel
+  - target_yellow
+  - target_black
+  shin_r:
+  - dummy_vinyl
+  - rubber

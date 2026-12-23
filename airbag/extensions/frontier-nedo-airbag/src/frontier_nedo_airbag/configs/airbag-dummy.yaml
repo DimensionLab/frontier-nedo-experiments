@@ -1,0 +1,77 @@
+# Learned iterative solver for the driver airbag with the belted, seated occupant dummy
+# (airbag/dummy, frontier-nedo-airbag). Trained on the implicit-Euler potential alone: no
+# dataset. Two message-passing blocks per iteration with coarse pooling (the NeDO default),
+# width 96. Every 0.5 ms time step runs as four substeps (`substeps: 4`).
+#
+# Long rollouts. The evaluation runs the whole 30 ms deployment (240 substeps) on learned
+# updates only: a substep passes by force balance (its residual at most 5 % of the largest
+# of its start residual, its loads and the float32 rounding floor; the gas and the crash
+# pulse are loads), takes at least 15 and at most 60 learned updates, and keeps its state in
+# float64. Training horizons reach 256 substeps, so episodes cover the whole deployment, and
+# 5 % of committed steps are finished classically so the network learns to go on from states
+# it did not make. Each pool case builds the problem and settles the dummy in the seat
+# (about 20 s on a CPU core), so every case serves four episodes.
+#
+# Run it on a GPU through the managed cloud:
+#
+#   frontier projects run train-dummy --on cloud --gpu 4090 --time 6h --extra articulated
+#
+# (`--extra articulated` has the environment install NVIDIA Newton, which the dummy needs.)
+#
+# The run evaluates the learned solver only (no float64 reference: about 100 s per time step
+# on a GPU). Compare against the reference afterwards from the checkpoint.
+task: learned_solver
+name: airbag-dummy
+description: Driver airbag and a belted, seated occupant dummy (generic 50th-percentile male) in a frontal crash; design screening. The cover's opening motion is prescribed; the cushion is solved from ignition, folded just in front of the module.
+solver: {name: nedo, params: {width: 96, depth: 2, history: 1, pool: true}}
+scenarios:
+  - {name: airbag/dummy, weight: 1.0, params: {substeps: 4}}
+train:
+  steps: 30000
+  batch_size: 8
+  pool_size: 16
+  case_uses: 4
+  lr: 3.0e-4
+  warmup_steps: 500
+  iteration_budgets: [10, 15, 20, 30]
+  horizons: [1, 2, 4, 8, 16, 32, 64, 128, 256]
+  horizon_unlock_steps: 1200
+  horizon_max_active: 5
+  curriculum_steps: 3000
+  classical_moves: 0.05
+  device: cuda
+  eval_every: 4000
+  save_every: 500
+  max_minutes: 300
+  out_dir: runs/learned-solver/airbag-dummy
+eval:
+  cases:
+    - name: nominal
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: 0.0, belt_load_limit: 4500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 15
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+    - name: rear-seat-track
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: -0.03, belt_load_limit: 3500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 15
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+package:
+  # The ONNX bundle is exported from the downloaded checkpoint
+  # (`python -m frontier_nedo_airbag.learned --export`): inside the run it takes hours.
+  export: false
+logging: {project: Airbag deployment screening}
