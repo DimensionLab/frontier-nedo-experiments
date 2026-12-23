@@ -36,6 +36,11 @@ GUIDEWIRE_ITERATIONS = 20
 # the cap of the adaptive learned iterations: the first step (empty solver memory) needs up
 # to 180 and the step where a 20 mm/s push stops 226; others a median of 20 to 70
 GUIDEWIRE_MAX_ITERATIONS = 300
+# vessel centreline segments searched per contact vertex within a step (``contact_window``
+# problem parameter): the 32 around its nearest one where the step starts. Over 5-50 mm/s the
+# steps equal those of the full search (tests/test_fast_step.py); off (0) in training, where
+# early iterates can move far
+GUIDEWIRE_CONTACT_WINDOW = 32
 
 _NEDO_PARAMS = ("width", "depth", "history", "initial_scale", "pool", "cells")
 

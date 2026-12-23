@@ -1,0 +1,24 @@
+# How fast the guidewire steps (frontier_nedo_surgical.speed): the film's insertion at four
+# push speeds, stepped by the deployed learned step (eager SDK, compiled, ONNX Runtime) and
+# timed against L-BFGS and the bounded Newton method from the same states. Every case also
+# checks each path's steps against the float64 reference every `check` steps.
+# Needs the frontier-nedo and frontier-nedo-surgical extensions, and frontier-deploy with
+# frontier_deploy.compiled_step, in the runtime. The compiled step on a CPU needs a C++
+# compiler (TorchInductor); on a GPU, Triton.
+task: guidewire_speed
+name: guidewire-speed
+cases:
+  # the GPU: the compiled step, reading the residual every 4 iterations
+  - {speed: 0.005, steps: 600, device: cuda, paths: [compiled], check: 50, classical: false, check_every: 20, cuda_graphs: true}
+  - {speed: 0.006, steps: 600, device: cuda, paths: [compiled], check: 50, classical: false, check_every: 20, cuda_graphs: true}
+  - {speed: 0.02, steps: 600, device: cuda, paths: [compiled], check: 50, classical: false, check_every: 20, cuda_graphs: true}
+  - {speed: 0.05, steps: 600, device: cuda, paths: [compiled], check: 50, classical: false, check_every: 20, cuda_graphs: true}
+  # one CPU thread: the eager and compiled steps with the classical solvers; ONNX at 6 mm/s
+  - {speed: 0.006, steps: 600, device: cpu, threads: 1, paths: [eager, compiled, onnx], check: 50}
+  - {speed: 0.005, steps: 600, device: cpu, threads: 1, paths: [eager, compiled], check: 50}
+  - {speed: 0.02, steps: 600, device: cpu, threads: 1, paths: [eager, compiled], check: 50}
+  - {speed: 0.05, steps: 600, device: cpu, threads: 1, paths: [eager, compiled], check: 50}
+  # all CPU threads
+  - {speed: 0.006, steps: 600, device: cpu, threads: 0, paths: [eager, compiled], check: 0, classical: false}
+train:
+  out_dir: runs/guidewire-speed
