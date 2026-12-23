@@ -136,7 +136,11 @@ def substep(
             problem.moved(x, step)
             memory = None  # as non-finite as the iterate: the next substep starts it anew
         x, _, _ = minimise(
-            problem, x, step, max_iter=FALLBACK_ITERATIONS, tolerance=float(fallback_ratio) * r0
+            problem,
+            x,
+            step,
+            max_iter=FALLBACK_ITERATIONS,
+            tolerance=float(fallback_ratio or 0.0) * r0,
         )
         ratio = float(problem.gradient(x, step).norm()) / r0
     nxt = problem.end(step, x)
@@ -209,28 +213,43 @@ OCCUPANT: dict[str, Any] = {
 }  # fmt: skip
 
 
+def dummy_case(name: str = "nominal") -> dict[str, Any]:
+    """Parameters of an evaluation case of ``configs/airbag-dummy.yaml``."""
+    import yaml
+
+    config = files(__package__ or "frontier_nedo_airbag") / "configs" / "airbag-dummy.yaml"
+    cases = yaml.safe_load(config.read_text())["eval"]["cases"]
+    params = next(c["params"] for c in cases if c["name"] == name)
+    # YAML 1.1 reads 5.0e4 (no sign) as text
+    return {k: float(v) if isinstance(v, str) else v for k, v in params.items()}
+
+
 def export_bundle(
     out: str | Path,
     params: dict[str, Any] | None = None,
     *,
     macro_steps: int = 12,
     verify_steps: int = 8,
+    model: str = MODEL,
 ) -> dict[str, Any]:
-    """Export the shipped model on ``airbag/occupant`` (``params`` over :data:`OCCUPANT`) as
-    an iteration-mode bundle with frontier-deploy: the default's rules (float32 target, at
-    most :data:`MAX_ITERATIONS` updates, fallback above :data:`FALLBACK_RATIO`), contact
-    detected by the runtime. Returns the bundle's manifest."""
+    """Export a shipped model as an iteration-mode bundle with frontier-deploy: the default's
+    rules (float32 target, at most :data:`MAX_ITERATIONS` updates, fallback above
+    :data:`FALLBACK_RATIO`), contact detected by the runtime. The airbag model is exported
+    on ``airbag/occupant`` (``params`` over :data:`OCCUPANT`), ``DUMMY_MODEL`` on
+    ``airbag/dummy`` (``params`` over the nominal case). Returns the bundle's manifest,
+    whose ``verification`` holds the parity with PyTorch over ``verify_steps`` steps."""
     from frontier.solvers import registry
     from frontier_deploy.learned_solver import export_solver
 
     from .scenarios import PROBLEMS
 
     registry.register(registry.PROBLEMS, "airbag", PROBLEMS)
-    values = substepped(OCCUPANT | {"steps": macro_steps} | dict(params or {}))
-    with as_file(files(__package__ or "frontier_nedo_airbag") / MODEL) as path:
+    scenario, base = ("dummy", dummy_case()) if model == DUMMY_MODEL else ("occupant", OCCUPANT)
+    values = substepped(base | {"steps": macro_steps} | dict(params or {}))
+    with as_file(files(__package__ or "frontier_nedo_airbag") / model) as path:
         return export_solver(
-            airbag_solver(),
-            "airbag/occupant",
+            airbag_solver(model),
+            f"airbag/{scenario}",
             values,
             out,
             iterations=MAX_ITERATIONS,
@@ -240,7 +259,7 @@ def export_bundle(
             fields=False,
             mode="iteration",
             target_ratio=TARGET["float32"],
-            card=card(),
+            card=card(model),
             checkpoint=path,
         )
 
@@ -251,16 +270,31 @@ def main(argv: list[str] | None = None) -> None:
     from .scenarios import PROBLEMS
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--params", type=json.loads, default={}, help="JSON over the occupant case")
+    ap.add_argument("--params", type=json.loads, default={}, help="JSON over the case's parameters")
     ap.add_argument("--macro-steps", type=int, default=4)
     ap.add_argument("--dtype", choices=sorted(TARGET), default="float64")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument(
         "--export", action="store_true", help="Write an iteration-mode bundle to --out instead"
     )
+    ap.add_argument(
+        "--model",
+        choices=("airbag", "airbag-dummy"),
+        default="airbag",
+        help="With --export: the shipped model (airbag-dummy needs the occupant extra)",
+    )
+    ap.add_argument("--verify-steps", type=int, default=8, help="With --export: parity steps")
     args = ap.parse_args(argv)
+    if args.model != "airbag" and not args.export:
+        ap.error("--model airbag-dummy goes with --export; its rollouts run through the configs")
     if args.export:
-        manifest = export_bundle(args.out, args.params, macro_steps=args.macro_steps)
+        manifest = export_bundle(
+            args.out,
+            args.params,
+            macro_steps=args.macro_steps,
+            verify_steps=args.verify_steps,
+            model=f"models/{args.model}.pt",
+        )
         print(json.dumps({"out": str(args.out), "passed": manifest["verification"]["passed"]}))
         return
     registry.register(registry.PROBLEMS, "airbag", PROBLEMS)

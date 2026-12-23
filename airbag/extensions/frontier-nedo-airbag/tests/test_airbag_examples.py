@@ -56,6 +56,7 @@ def test_shipped_model_has_a_card_beside_it(spec: ExampleSpec) -> None:
         assert json.loads(card_file.read_text())["model_params"]["width"] > 0
 
 
+@pytest.mark.simulation
 @pytest.mark.parametrize("spec", _cases())
 def test_three_coarse_frames_write_a_valid_rollout(spec: ExampleSpec, tmp_path: Path) -> None:
     seen: list[float] = []

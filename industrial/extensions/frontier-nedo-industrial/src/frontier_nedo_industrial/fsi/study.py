@@ -111,14 +111,11 @@ def run(
     aitken: bool = True,
     fallback: float | None = None,
     fallback_ratio: float = 1e-2,
-    inner: Any = None,
 ) -> dict[str, Any]:
     """One coupled run. ``structure``: ``"reference"`` (float64 Newton), ``"learned"`` (the
     learned solver, with the SDK's classical fallback at ``fallback``), ``"hybrid"`` (the
     learned solver; a step whose residual ratio stays above ``fallback_ratio``, or that is
-    not finite, is solved again by the Newton reference) or ``"krylov"`` (the float64 Newton
-    reference with ``inner`` as its inner solve, for example
-    ``frontier_nedo.krylov.krylov(IncompleteCholesky())``)."""
+    not finite, is solved again by the Newton reference)."""
     p = dict(params)
     counts: dict[str, Any] = {"solves": 0, "fallbacks": 0, "learned_ratios": [], "inner": []}
     tol = float(p.pop("coupling_tol", 1e-4))  # largest vertex change, m
@@ -132,19 +129,6 @@ def run(
 
         def stepper(q: Any, s: Any) -> Any:
             return reference(q, s)
-
-        dtype = torch.float64
-    elif structure == "krylov":
-        assert inner is not None
-
-        def stepper(q: Any, s: Any) -> Any:
-            counts["solves"] += 1
-            q.newton_inner, q.newton_stats = inner, []
-            try:
-                return reference(q, s)
-            finally:
-                counts["inner"].extend(q.newton_stats)
-                q.newton_inner, q.newton_stats = None, None
 
         dtype = torch.float64
     elif structure == "hybrid":
@@ -192,15 +176,6 @@ def run(
         out["structural_fallback_fraction"] = counts["fallbacks"] / max(counts["solves"], 1)
         ratios = sorted(counts["learned_ratios"])
         out["learned_residual_ratio_median"] = ratios[len(ratios) // 2] if ratios else math.nan
-    if structure == "krylov":
-        stats = counts["inner"]
-        out["structural_solves"] = counts["solves"]
-        # a direction the Newton rejects is replaced by its direct solve: that is the fallback
-        out["structural_fallbacks"] = sum(bool(r.get("inner_rejected")) for r in stats)
-        out["newton_iterations"] = len(stats)
-        out["pcg_iterations"] = sum(int(r.get("pcg_iterations") or 0) for r in stats)
-        out["hessian_vector_products"] = sum(int(r.get("hvps") or 0) for r in stats)
-        out["assemblies"] = sum(int(r.get("assemblies") or 0) for r in stats)
     if surrogate is not None and load == "surrogate":
         out["fluid_calls"] = surrogate.calls
         out["fluid_fallbacks"] = surrogate.fallbacks

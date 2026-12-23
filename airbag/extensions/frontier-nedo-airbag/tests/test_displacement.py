@@ -53,6 +53,7 @@ def pair():
     return absolute, shifted, converged(absolute), converged(shifted)
 
 
+@pytest.mark.simulation
 def test_float64_solution_is_the_same_in_both_forms(pair) -> None:
     absolute, shifted, ca, cd = pair
     moved = float((ca.x - absolute.scene.rest.double()).norm(dim=-1).max())
@@ -62,17 +63,20 @@ def test_float64_solution_is_the_same_in_both_forms(pair) -> None:
     assert float((ca.x - xd).norm(dim=-1).max()) <= 1e-9 * moved
 
 
+@pytest.mark.simulation
 def test_gas_is_within_twice_its_float32_storage_limit(pair) -> None:
     _, shifted, _, cd = pair
     for r in term_errors(shifted, cd):
         assert r["error"] <= 2.0 * r["storage"] + 1e-6 * r["r0"], r
 
 
+@pytest.mark.simulation
 def test_the_float32_floor_drops(pair) -> None:
     absolute, shifted, ca, cd = pair
     assert floor(shifted, cd) < floor(absolute, ca)
 
 
+@pytest.mark.simulation
 def test_gas_state_advances_along_a_displacement_rollout() -> None:
     problem = build(Setup(occupant=False, delta_v=0.0, cells=8, steps=3)).use_displacement()
     gas = next(t for t in problem.terms if isinstance(t, InflatorVentGas))

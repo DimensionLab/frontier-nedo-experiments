@@ -96,6 +96,7 @@ def test_fill_curve_and_vent_loss():
         assert float(flow) == pytest.approx(want, rel=1e-12)
 
 
+@pytest.mark.simulation
 def test_gas_state_advances_along_a_rollout():
     problem = build(Setup(occupant=False, delta_v=0.0, cells=8, steps=3))
     gas = next(t for t in problem.terms if isinstance(t, InflatorVentGas))
@@ -154,7 +155,14 @@ def test_inflated_caps_keep_the_meridians():
 # scenarios
 
 
-@pytest.mark.parametrize("name", sorted(PROBLEMS))
+@pytest.mark.parametrize(
+    "name",
+    [
+        # building the dummy settles it in the seat
+        pytest.param(n, marks=pytest.mark.simulation) if n == "dummy" else n
+        for n in sorted(PROBLEMS)
+    ],
+)
 def test_scenarios_build_clear_and_finite(name):
     if name == "dummy":
         pytest.importorskip("newton")  # the occupant loads through frontier-nedo[articulated]
@@ -187,6 +195,7 @@ def test_occupant_case_starts_inflated_and_pressurised():
     assert signals["pressure_kpa"] == pytest.approx(30.0, rel=1e-3)
 
 
+@pytest.mark.simulation
 def test_inflation_inflates():
     problem = build(
         Setup(occupant=False, delta_v=0.0, cells=8, steps=10, fill_time=0.01, fire_time=0.0)
@@ -211,6 +220,7 @@ def test_screening_values():
     assert out["airbag/bottoming_out"] == 1.0
 
 
+@pytest.mark.simulation
 def test_study_runs_and_reports_drift():
     torch.manual_seed(0)
     solver = NeDO(width=16)

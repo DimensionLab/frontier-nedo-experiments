@@ -9,11 +9,14 @@ from frontier_nedo_airbag import PROBLEMS
 from frontier_nedo_airbag.learned import (
     DEPLOYMENT,
     DUMMY_MODEL,
+    MODEL,
     OCCUPANT,
     SUBSTEPS,
     TARGET,
     airbag_solver,
     card,
+    dummy_case,
+    export_bundle,
     run,
     substep,
     substepped,
@@ -64,6 +67,7 @@ def test_dummy_model_loads_and_states_its_result() -> None:
     assert sum(p.numel() for p in solver.parameters()) == 113380
 
 
+@pytest.mark.simulation
 def test_default_steps_in_substeps_and_reports_each_one() -> None:
     # one occupant time step in four substeps, float32 state: every substep reaches the
     # ratio float32 claims with the learned step alone
@@ -82,6 +86,7 @@ def test_default_steps_in_substeps_and_reports_each_one() -> None:
     assert out["macro_dt"] == pytest.approx(problem.dt * SUBSTEPS)
 
 
+@pytest.mark.simulation
 def test_float64_claims_1e_3() -> None:
     assert TARGET == {"float64": 1e-3, "float32": 1e-2}
     assert "whole time steps do not meet the bar" in DEPLOYMENT["whole_steps"]
@@ -90,6 +95,7 @@ def test_float64_claims_1e_3() -> None:
     assert torch.get_default_dtype() == torch.float32
 
 
+@pytest.mark.simulation
 def test_a_non_finite_learned_substep_falls_back_from_the_start() -> None:
     # NaN compares false with any ratio: the fallback must still take the substep, and from
     # its start, since L-BFGS cannot recover a NaN iterate
@@ -124,3 +130,27 @@ def test_dummy_signals_compute_in_float64_unless_exported() -> None:
     assert wide(x) == torch.float64
     wide.problem = SimpleNamespace(_export=True)  # type: ignore[assignment]
     assert wide(x) == torch.float32  # ONNX Runtime's atan is float32 only
+
+
+@pytest.mark.parametrize(
+    ("model", "scenario", "case"),
+    [(MODEL, "airbag/occupant", OCCUPANT), (DUMMY_MODEL, "airbag/dummy", None)],
+)
+def test_export_bundle_exports_each_shipped_model_on_its_own_scenario(
+    model: str, scenario: str, case: dict | None, tmp_path, monkeypatch
+) -> None:
+    exporter = pytest.importorskip("frontier_deploy.learned_solver")
+    seen: dict = {}
+
+    def record(solver, name, params, out, **options):  # type: ignore[no-untyped-def]
+        seen.update(options, name=name, params=params, checkpoint=options["checkpoint"].name)
+        return {"verification": {"passed": True}}
+
+    monkeypatch.setattr(exporter, "export_solver", record)
+    export_bundle(tmp_path, {"friction": 0.5}, macro_steps=2, verify_steps=3, model=model)
+    assert seen["name"] == scenario and seen["checkpoint"] == model.split("/")[-1]
+    assert seen["mode"] == "iteration" and seen["verify_steps"] == 3
+    assert seen["card"] == card(model)
+    expected = substepped((case or dummy_case()) | {"steps": 2, "friction": 0.5})
+    assert seen["params"] == expected
+    assert all(not isinstance(v, str) for v in dummy_case().values())

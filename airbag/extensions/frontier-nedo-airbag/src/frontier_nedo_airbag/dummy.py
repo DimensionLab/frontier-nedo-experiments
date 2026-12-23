@@ -91,6 +91,7 @@ import numpy as np
 import torch
 import yaml
 from frontier.solvers import AuxSpec
+from frontier.solvers.problem import Step
 from frontier_nedo import joints as jt
 from frontier_nedo.contact import Obstacle, ObstacleContact, PairContact
 from frontier_nedo.energy import (
@@ -1350,7 +1351,7 @@ def build_dummy(s: DummySetup, device: torch.device | str = "cpu") -> Problem:
         initial_positions=x0,
         initial_velocity=torch.zeros_like(x0),
         obstacles=wheel,
-        signal_fns=signals,
+        signal_fns={**signals},
         meta={
             "domain": "airbag",
             "units": "SI",
@@ -1896,7 +1897,35 @@ class PrescribedVisual(VisualMap):
 
 
 class DummyProblem(Problem):
-    """The airbag/dummy problem: its geometry names a material per visual part."""
+    """The airbag/dummy problem: its geometry names a material per visual part, and it
+    measures a residual by how far it would move the vertices (:meth:`free_flight`)."""
+
+    def free_flight(self, gradient: torch.Tensor, h: float | None = None) -> torch.Tensor:
+        """Per vertex, the distance the residual ``gradient`` would move it in one step if
+        only its inertia resisted: ``h^2 |g_i| / m_i`` (m), zero on pinned vertices.
+
+        The cushion has almost no bending stiffness, so most of its motion over a deployment
+        is free flight, and implicit Euler does not damp an error there: a substep left
+        ``e`` from its minimiser gives every later substep a velocity error ``e / h``. The
+        largest value over the cushion bounds what one substep adds; the norm of the whole
+        gradient does not, because the occupant's links carry most of it."""
+        h = self.dt if h is None else h
+        mass = self.scene.mass.to(device=gradient.device, dtype=torch.float64)
+        free = self.free.to(gradient.device)
+        length = gradient.detach().double().norm(dim=-1)
+        return (h * h * length / mass.clamp_min(1e-30)).masked_fill(~free, 0.0)
+
+    def gradient(self, x: torch.Tensor, step: Step) -> torch.Tensor:
+        g = super().gradient(x, step)
+        if not x.requires_grad and not self._export:  # what last_free_flight() reads
+            self.__dict__["_seen"] = (g.detach(), step.h)
+        return g
+
+    def last_free_flight(self) -> torch.Tensor | None:
+        """:meth:`free_flight` of the gradient evaluated last: after a solved step, of the
+        residual the step ended with. None before any gradient."""
+        seen = self.__dict__.get("_seen")
+        return None if seen is None else self.free_flight(*seen)
 
     def geometry(self):  # type: ignore[override]
         geo = super().geometry()

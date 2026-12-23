@@ -1,0 +1,51 @@
+# The shipped airbag/dummy model (models/airbag-dummy.pt) on both evaluation cases, no
+# training: the whole 30 ms deployment on learned updates only. `iterations` is the number of
+# learned updates per substep: 30 is the default, 60 the accurate setting (set
+# `iterations: 60`), at twice the time per substep. `compare: true` on a case also solves the
+# float64 reference trajectory, which takes hours.
+#
+#   frontier projects run evaluate-dummy --on cloud --gpu any --time 2h --extra articulated
+task: learned_solver
+name: airbag-dummy-evaluate
+description: The shipped model of the driver airbag and a belted, seated occupant dummy over whole 30 ms deployments, learned updates only.
+solver: {name: nedo, params: {width: 96, depth: 1, history: 1, pool: false, initial_scale: 1.0e-4}}
+model:
+  name: airbag-dummy
+  package: frontier_nedo_airbag
+  resource: models/airbag-dummy.pt
+  sha256: 3a2995a6012ea2153bb52418cb14c849d857353dcfb870f9975115a952d1343c
+scenarios:
+  - {name: airbag/dummy, weight: 1.0, params: {substeps: 4}}
+train:
+  steps: 0
+  device: cuda
+  out_dir: runs/learned-solver/airbag-dummy-evaluate
+eval:
+  cases:
+    - name: nominal
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: 0.0, belt_load_limit: 4500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 30
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+    - name: rear-seat-track
+      scenario: airbag/dummy
+      params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: -0.03, belt_load_limit: 3500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
+      steps: 240
+      iterations: 30
+      max_iterations: 60
+      acceptance: force
+      acceptance_ratio: 0.05
+      precise: true
+      reference: false
+      baseline: false
+      tolerance: 2.0e-3
+package:
+  enabled: false
+logging: {project: Airbag deployment screening}

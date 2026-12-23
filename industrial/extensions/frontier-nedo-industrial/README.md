@@ -275,7 +275,7 @@ chamber, object radius 15 mm, 4 load steps. Truth = Newton on the monolithic gas
 
 ### Hybrid FSI with trained surrogates
 
-`python -m frontier_nedo_industrial.fsi.hybrid` runs each case four or five ways and writes one JSON
+`python -m frontier_nedo_industrial.fsi.hybrid` runs each case several ways and writes one JSON
 file per case plus a Markdown table:
 
 - **truth**: Newton reference with the physics load (panel method, stalled-plate strips or
@@ -284,10 +284,7 @@ file per case plus a Markdown table:
 - **surrogate+learned**: the surrogate with the learned solver alone.
 - **surrogate+hybrid**: the surrogate with the learned solver, and Newton for every step
   whose residual ratio is above 1e-2 or not finite (a structural fallback).
-- **surrogate+krylov** (with `--preconditioner FAMILY=ic0`): the surrogate with the Newton
-  reference whose linear systems are solved by preconditioned conjugate gradients (see the
-  frontier-nedo README). The learned preconditioner is a separate package. Write to
-  hello@dimensionlab.org for access.
+
 
 Outside its training range (`hybrid.FAMILIES[...]["valid"]`) the surrogate hands the step
 to the physics model (a fluid fallback). The uncertainty bound is the surrogate+hybrid

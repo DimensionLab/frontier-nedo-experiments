@@ -181,7 +181,6 @@ def run_case(
     *,
     iterations: int = 20,
     fallback_ratio: float = 1e-2,
-    krylov: Any = None,
 ) -> dict[str, Any]:
     family, base, changes = CASES[name]
     scenario, load_key, _, params = study.CASES[base]
@@ -234,25 +233,11 @@ def run_case(
             ),
         )
         bounded = "surrogate+hybrid"
-    if krylov is not None:
-        record(
-            "surrogate+krylov",
-            study.run(
-                params,
-                structure="krylov",
-                surrogate=surrogate_for(family, predict),
-                inner=krylov,
-                **common,
-            ),
-        )
-        bounded = "surrogate+krylov"
     delta = float(calibration["delta_90"])
     for label, scale in (("low", 1.0 - delta), ("high", 1.0 + delta)):
         kw: dict[str, Any] = {}
         structure = "reference"
-        if bounded == "surrogate+krylov":
-            kw, structure = {"inner": krylov}, "krylov"
-        elif bounded == "surrogate+hybrid":
+        if bounded == "surrogate+hybrid":
             kw = {"solver": solver, "iterations": iterations, "fallback_ratio": fallback_ratio}
             structure = "hybrid"
         record(
@@ -319,10 +304,8 @@ def report(out: Path) -> str:
             if ratio is None:
                 ratio = r.get("structural_residual_ratio_median")
             if label != "truth" and "reference" not in label and isinstance(ratio, float):
-                kind = "residual" if label.endswith("krylov") else "learned"
+                kind = "learned"
                 fell += f" ({kind} ratio {ratio:.2g})"
-            if r.get("newton_iterations") is not None:
-                fell += f" (Newton {r['newton_iterations']}, PCG {r['pcg_iterations']})"
             lines.append(
                 f"| {name} | {label} | {key} | {r.get('final_' + key, math.nan):.4g} |"
                 f" {100 * r.get(key + '_rel_err', 0.0):+.1f} % |"
@@ -346,19 +329,6 @@ def report(out: Path) -> str:
                 f" field {fr['field_rel_l2']:.3f}, resultant {fr['resultant_rel_err']:.3f} |"
             )
     return "\n".join(lines)
-
-
-def newton_krylov(value: str, setup: str = "step") -> Any:
-    """The Newton inner solve by preconditioned conjugate gradients: ``value`` names a classical
-    preconditioner (``ic0``), or is the checkpoint of the learned one, which is a separate
-    package (:mod:`frontier_nedo.newton_krylov`)."""
-    from frontier_nedo.krylov import krylov
-    from frontier_nedo.newton_krylov import CLASSICAL, LEARNED, NewtonKrylov, learned
-
-    spec = NewtonKrylov.parse(value)
-    is_learned = spec.preconditioner == LEARNED
-    pre = learned(spec.options) if is_learned else CLASSICAL[spec.preconditioner]()
-    return krylov(pre, matrix_free=is_learned, lagged=setup == "step")
 
 
 def _pairs(values: list[str]) -> dict[str, str]:
@@ -387,21 +357,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--iterations", type=int, default=20)
     ap.add_argument("--fallback-ratio", type=float, default=1e-2)
     ap.add_argument(
-        "--preconditioner",
-        action="append",
-        default=[],
-        help="FAMILY=NAME (ic0, block-jacobi, ...) or FAMILY=PATH of a learned one (a separate"
-        " package): the structure is then solved by Newton-Krylov with it",
-    )
-    ap.add_argument(
-        "--setup-every-iteration",
-        action="append",
-        default=[],
-        metavar="FAMILY",
-        help="set the preconditioner up at every Newton iteration for FAMILY (default: once"
-        " per load step); pays off where the tangent changes a lot within a step",
-    )
-    ap.add_argument(
         "--calibration-samples",
         type=int,
         default=1000,
@@ -416,12 +371,6 @@ def main(argv: list[str] | None = None) -> int:
         print(report(out))
         return 0
     surrogates, checkpoints = _pairs(args.surrogate), _pairs(args.checkpoint)
-    inners = {
-        family: newton_krylov(
-            value, setup="iteration" if family in args.setup_every_iteration else "step"
-        )
-        for family, value in _pairs(args.preconditioner).items()
-    }
     loader = None
     if args.surrogate_loader:
         module, _, fn = args.surrogate_loader.partition(":")
@@ -461,7 +410,6 @@ def main(argv: list[str] | None = None) -> int:
             calibrations[family],
             iterations=args.iterations,
             fallback_ratio=args.fallback_ratio,
-            krylov=inners.get(family),
         )
         (out / f"{name}.json").write_text(json.dumps(result, indent=2, default=float))
     print(report(out))

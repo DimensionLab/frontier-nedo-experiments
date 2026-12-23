@@ -41,7 +41,7 @@ eval:
       scenario: airbag/dummy
       params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: 0.0, belt_load_limit: 4500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
       steps: 240
-      iterations: 15
+      iterations: 30
       max_iterations: 60
       acceptance: force
       acceptance_ratio: 0.05
@@ -53,7 +53,7 @@ eval:
       scenario: airbag/dummy
       params: {cushion_radius: 0.33, fabric_et: 5.0e4, fabric_density: 0.2, inflator_mass: 0.05, fill_time: 0.03, gas_temperature: 600.0, vent_diameter: 0.035, delta_v: 15.6, peak_g: 35.0, fire_time: 0.015, friction: 0.4, fold_compression: 0.6, pleat_columns: 1, seat_track: -0.03, belt_load_limit: 3500.0, chest_stiffness_scale: 1.0, substeps: 4, steps: 60}
       steps: 240
-      iterations: 15
+      iterations: 30
       max_iterations: 60
       acceptance: force
       acceptance_ratio: 0.05

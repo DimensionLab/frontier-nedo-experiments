@@ -35,6 +35,11 @@ config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airba
 description = "airbag and dummy, CPU smoke training"
 
 [[run]]
+name = "evaluate-dummy"
+config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-evaluate.yaml"
+description = "the shipped airbag-dummy model over the whole deployment, two cases (GPU)"
+
+[[run]]
 name = "train-dummy-finetune"
 config = "extensions/frontier-nedo-airbag/src/frontier_nedo_airbag/configs/airbag-dummy-finetune.yaml"
 description = "the shipped airbag-dummy model fine-tuned on whole deployments (GPU)"

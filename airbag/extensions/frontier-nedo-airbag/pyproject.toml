@@ -46,4 +46,7 @@ line-length = 100
 select = ["E", "F", "UP", "B", "SIM", "I"]
 
 [tool.pytest.ini_options]
-markers = ["slow: takes tens of seconds on a CPU"]
+markers = [
+  "slow: takes tens of seconds on a CPU",
+  "simulation: solves steps of a problem (leave out with -m 'not simulation')",
+]

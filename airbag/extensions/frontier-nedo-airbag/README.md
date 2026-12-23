@@ -143,9 +143,10 @@ cushion contact (`contact.cushion_exclude` in `occupant.yaml`).
 - `airbag/dummy`: rigid links, joint stiffnesses chosen rather than fitted to a test
   device, a one-node chest, no seat-foam or belt webbing mesh. Its injury values are
   screening values for comparing designs, not certification numbers.
-- `airbag/dummy`, learned model: the cushion drifts from about 22 ms on, up to 33 mm from
-  the float64 reference over the nominal 30 ms case (bound 2 mm). The dummy and its injury
-  signals stay close to the reference (see "Dummy model").
+- `airbag/dummy`, learned model: the cushion leaves the 2 mm bound after about 20 ms and is up to
+  30 mm from the float64 reference at the end of the nominal 30 ms case (30 updates per
+  substep). The occupant and its injury signals stay close to the reference (see "Dummy
+  model").
 - `airbag/dummy`, cover opening: the default start prescribes it (see above).
   `start: stowed` simulates it: the cushion is gathered into the can behind the closed
   cover, a tear seam joins the flaps, and the gas tears the seam and swings the flaps open.
@@ -266,74 +267,100 @@ pip install 'frontier-nedo-airbag[occupant]'
 from frontier_nedo_airbag.learned import DUMMY_MODEL, airbag_solver, card
 
 solver = airbag_solver(DUMMY_MODEL)
-card(DUMMY_MODEL)["held_out"]  # the numbers below
+card(DUMMY_MODEL)["held_out"]  # solver settings, and the evaluation at 15 updates
 ```
 
-The model is the previous shipped model (11,089 steps on horizons up to 128 substeps)
-fine-tuned for 4,000 more steps on horizons of 128, 192 and 256 substeps, so that its
-training covers the whole 240-substep case (`configs/airbag-dummy-finetune.yaml`, on one
-RTX PRO 4000 Blackwell through Frontier's managed cloud, 3 h 45 min).
+The model was trained for 11,089 steps on horizons up to 128 substeps, then fine-tuned for
+4,000 more steps on horizons of 128, 192 and 256 substeps, so that its training covers the
+whole 240-substep case (`configs/airbag-dummy-finetune.yaml`, on one RTX PRO 4000 Blackwell
+through Frontier's managed cloud, 3 h 45 min).
 
-**The dummy is accurate and the cushion is not yet.** Over the whole nominal case, the
-occupant's bodies and injury signals follow the float64 reference closely. The cushion
-membrane drifts from about 22 ms on and misses the 2 mm bound by more than ten times.
+**The occupant is accurate over the whole deployment. The cushion is within 2 mm of the
+reference for about the first 20 of 30 ms, not after.**
 
-**Whole rollout against the float64 reference.** Nominal case, 240 substeps (30 ms),
-learned updates only. Each substep runs up to 60 iterations and must pass the force test of
-`configs/airbag-dummy.yaml` (`acceptance: force`, ratio 0.05, float64 state). The comparison
-is with the float64 Newton reference's own 240-substep trajectory. The error is the largest
-vertex distance at each substep. Measured on a CPU (Apple M-series) with
-`scripts/evaluate_dummy.py`:
+**How it is measured.** The nominal case, 240 substeps of 0.125 ms, on learned updates only
+(no fallback). A substep passes the force test of `configs/airbag-dummy.yaml` (ratio 0.05,
+float64 state). The error is the largest distance of a cushion vertex from the float64 Newton
+reference's own trajectory at each substep. The reference is reproducible up to substep 189
+(23.6 ms): started 1e-7 m away, it stays within 0.004 mm of itself. At substep 190 it takes
+another branch and is 0.6 to 3.3 mm from itself until the end, so the errors are given for
+substeps 1 to 189 and for the whole case.
 
-| model | substeps passed | fallback | iterations mean / max | error max / p90 / p50 | largest dummy-body error |
-|---|---|---|---|---|---|
-| shipped (long-horizon fine-tune) | 240 of 240 | none | 15.0 / 15 | 33.1 / 25.6 / 4.31 mm | 0.06 mm (sternum) |
-| previous | 240 of 240 | none | 15.0 / 17 | 44.0 / 26.4 / 1.96 mm | 0.10 mm (sternum, at ratio 0.01) |
+**Learned updates per substep set the accuracy.** All substeps pass with no fallback at every
+setting; the force test alone does not show the difference.
 
-The injury signals, against the reference's:
+| updates per substep | GPU | substeps 1-189, max / p90 / p50 | within 2 mm | first above 2 mm | whole case, max / p90 / p50 | time per substep |
+|---|---|---|---|---|---|---|
+| 15 | RTX PRO 4000 Blackwell | 21.6 / 7.13 / 3.50 mm | 31 % | substep 59 | 52.0 / 37.3 / 4.46 mm | 2.3 s |
+| **30 (default)** | RTX A4000 | 18.2 / 2.77 / 0.91 mm | 87 % | substep 165 | 29.7 / 18.3 / 1.11 mm | 7.2 s |
+| 60 (accurate) | RTX A4000 | 15.3 / 1.58 / 0.47 mm | 92 % | substep 169 | 28.9 / 15.7 / 0.58 mm | 13.1 s |
 
-| signal | reference | shipped | previous |
+"Within 2 mm" is the share of substeps 1 to 189. Set the updates with `iterations` in the
+evaluation cases; `configs/airbag-dummy-evaluate.yaml` runs the shipped model on both cases.
+
+**Speed.** The time per substep depends on the host as much as on the GPU: the same network
+took 5.1 s at 30 updates and 8.1 to 10.5 s at 60 on an RTX 2000 Ada. The float64 reference takes
+about 26 s per substep on that GPU, estimated from the length of a run that solved 180
+substeps. By that estimate the learned solver is about 2 to 3 times faster than the
+reference at 60 updates and 3.5 to 5 times at 30. Neither is real time.
+
+**Occupant and cushion pressure over the whole case**, against the reference:
+
+| signal | reference | 15 updates | 30 updates | 60 updates |
+|---|---|---|---|---|
+| HIC15 | 0.0916 | 0.0920 (+0.4 %) | 0.0914 (-0.2 %) | 0.0915 (-0.1 %) |
+| head peak | 4.23 g | 4.25 g (+0.4 %) | 4.23 g (+0.0 %) | 4.24 g (+0.2 %) |
+| pelvis peak | 30.93 g | 30.94 g (+0.0 %) | 30.88 g (-0.2 %) | 30.91 g (-0.1 %) |
+| chest deflection peak | 13.85 mm | 13.94 mm (+0.6 %) | 13.92 mm (+0.5 %) | 13.92 mm (+0.5 %) |
+| shoulder belt peak | 1903 N | 1899 N (-0.3 %) | 1899 N (-0.2 %) | 1899 N (-0.2 %) |
+| lap belt peak | 8626 N | 8626 N (-0.0 %) | 8626 N (-0.0 %) | 8626 N (-0.0 %) |
+| head excursion peak | 62.11 mm | 62.14 mm (+0.1 %) | 62.11 mm (+0.0 %) | 62.11 mm (+0.0 %) |
+| neck tension peak | 9.99 N | 10.85 N (+8.6 %) | 10.04 N (+0.5 %) | 10.02 N (+0.3 %) |
+| cushion peak pressure | 15.12 kPa | 16.27 kPa (+7.7 %) | 15.05 kPa (-0.4 %) | 15.09 kPa (-0.2 %) |
+
+The bodies of the occupant stay within 0.08 mm of the reference at 30 and 60 updates and
+0.11 mm at 15. The stored points of the neck are 0.81 mm from the reference's at the start
+already, without a difference in pose. They lie on the link's principal axes of inertia, and
+the neck is symmetric about its own axis, so two machines may choose the two other axes
+differently: here turned by 1.9 degrees about the neck's axis. Its centre is within 0.01 µm
+at the start and 1.4 µm after 240 substeps (60 updates), so the occupant's values are not affected. The torso's contact force is not accurate: it differs from the
+reference by up to 40 % of its peak at 30 updates and 37 % at 60.
+
+**Rear seat track.** The second evaluation case (seat 30 mm back, belt limit 3.5 kN) against
+the reference of its first 180 substeps (22.5 ms):
+
+| updates per substep | GPU | max / p90 / p50 | first above 2 mm |
 |---|---|---|---|
-| HIC15 | 0.0916 | 0.0917 (+0.1 %) | 0.0922 (+0.6 %) |
-| head peak | 4.23 g | 4.23 g (+0.0 %) | 4.20 g (-0.7 %) |
-| pelvis peak | 30.9 g | 30.7 g (-0.8 %) | 30.7 g (-0.7 %) |
-| chest deflection peak | 13.85 mm | 13.87 mm (+0.1 %) | 13.85 mm (-0.0 %) |
-| shoulder belt peak | 1903 N | 1902 N (-0.1 %) | 1903 N (-0.0 %) |
-| lap belt peak | 8626 N | 8626 N (-0.0 %) | 8626 N (-0.0 %) |
-| cushion peak pressure | 15.12 kPa | 15.04 kPa (-0.5 %) | 15.19 kPa (+0.5 %) |
-| head excursion peak | 62.11 mm | 62.13 mm (+0.0 %) | 62.12 mm (+0.0 %) |
-| neck tension peak | 9.99 N | 10.56 N (+5.7 %) | 9.48 N (-5.1 %) |
+| 15 | RTX 2000 Ada | 14.6 / 4.59 / 2.25 mm | substep 83 |
+| 60 | RTX 2000 Ada | 4.79 / 0.79 / 0.48 mm | substep 169 |
 
-- The fine-tune lowered the largest error from 44 to 33 mm and brought HIC15 and head peak
-  g to within 0.1 % of the reference. It raised the error in the first 180 substeps: at
-  substep 100 it is 3.3 mm against 1.6 mm, and the median is 4.3 mm against 2.0 mm.
-- The cushion error grows slowly to 6.9 mm at substep 160, then to 14-33 mm over the last 60
-  substeps (23-30 ms), as the cushion fully deploys. The previous model followed the same
-  pattern.
-- The reference does not amplify small differences. A start perturbed by up to 1e-7 m stays
-  within 0.003 mm of it over 188 substeps. The drift is therefore the model's own error. Per
-  substep, the previous model's learned step lands 0.0003-0.004 mm from the reference step
-  at a ratio of 1e-4: the error builds up over the rollout.
-- Tighter acceptance did not reduce the previous model's drift. At ratio 0.02 (up to 30
-  iterations) the error was 47 / 31 / 3.0 mm with 238 of 240 substeps passing; at 0.01 (up
-  to 120) it was 52 / 34 / 3.1 mm with 235 passing; at 0.002 it was 35 / 21 / 3.1 mm with
-  only 188 passing.
-- A second fine-tune with the earlier settings (horizons 16-256, lr 1e-4, 3,150 steps on an
-  RTX 2000 Ada) made the drift worse: 66 / 43 / 5.3 mm. The energy objective does not match
-  whole trajectories, so more of the same training is not expected to bring the cushion
-  within 2 mm.
-- `configs/airbag-dummy.yaml` trains a wider two-layer network from scratch on horizons up
-  to 256. It has not been run to the end.
+Every substep passed with no fallback, at 15 and at 60 updates, also over all 240 substeps.
+30 updates have not been measured on this case. In these 180 substeps the cushion does not load
+the torso yet, so the comparison says little about the injury values of this case.
 
-**Both evaluation cases on the GPU.** These are Frontier's own evaluation at the end of the
-cloud run (float32 state, force test at ratio 0.05, up to 60 iterations), with no reference:
-
-| case | substeps passed | fallback | iterations mean / max | residual ratio p50 / p90 | ms per substep |
-|---|---|---|---|---|---|
-| nominal | 240 of 240 | none | 15.0 / 15 | 0.0031 / 0.024 | 2255 |
-| rear seat track | 240 of 240 | none | 15.0 / 16 | 0.0032 / 0.023 | 2255 |
-
-The rear-seat-track case has not been compared with a reference over its whole rollout.
+- **Where the drift comes from.** The cushion is left under-converged, and the force test does
+  not see it: the occupant's links carry almost the whole residual (1,100 N at the median
+  before ignition, of which the cushion's vertices hold 5 N). Restarted from the reference's
+  own state, every one of 240 learned substeps at 15 updates ends at a higher potential than
+  the reference's minimiser, so it is not another equilibrium. The cushion has almost no
+  bending stiffness, so what one substep leaves stays in its velocity and adds to every later
+  one.
+- **After substep 190 the error is the model's, not only the branch.** It is about ten times
+  the distance the reference moves from itself.
+- **The rollout depends on the machine.** The same weights and settings (15 updates) on a
+  laptop CPU (Apple M-series) give 18.6 / 8.63 / 3.12 mm for substeps 1 to 189, close to the
+  GPU's 21.6 / 7.13 / 3.50 mm, but 33.1 mm instead of 52.0 mm at worst over the whole case.
+  The two rollouts are 1.3 mm apart at ignition, up to 10.5 mm by substep 189 and up to
+  50 mm after it. A difference of that size between two settings or two models is not a
+  ranking.
+- **A tighter ratio of the force test does not help**, because the test does not see the
+  cushion. On the weights before the long-horizon fine-tune, at ratios of 0.02, 0.01 and
+  0.002, the whole-case maximum stayed at 35 to 52 mm.
+- **Fine-tuning on the inflation did not give better weights.** A fine-tune with episodes that
+  ignite in their first 4 ms and up to 60 updates lowered the largest error in substeps 1 to
+  189 (7.8 mm at 60 updates) and the median (0.26 mm), but raised the 90th percentile (2.25
+  mm), and at 15 updates it doubled the median error on the rear seat track (4.4 mm). It is
+  not shipped.
 
 **Previous model: earlier failure, now fixed.** Before `frontier-nedo` capped the per-body
 log step length, the previous model's learned-only run went NaN at substep 130 of 240 (16.1
@@ -348,13 +375,17 @@ This model covers `airbag/dummy`; `models/airbag.pt` covers the other scenarios.
 were not run on the same case, so neither is claimed better than the other.
 
 **Export.** The model exports in iteration mode (`frontier_deploy.learned_solver.export_solver`):
-six ONNX graphs, run by ONNX Runtime without PyTorch. Parity has not been measured for these
-weights. For the previous weights, over 4 parity steps ONNX Runtime matched PyTorch to 0.022 mm
-in position (2.2e-5 m), 0.3 % in the signals and 2.6e-7 in the gas state, with the same
-iteration count on every step. One iteration took 21.5 ms in ONNX Runtime against 67.6 ms in
-PyTorch on the cloud environment. For the export, the dummy's signals compute as tensors, so
+six ONNX graphs, run by ONNX Runtime without PyTorch. Over 4 closed-loop steps of the nominal
+case ONNX Runtime matched PyTorch to 0.022 mm in position (2.2e-5 m), 0.74 % in the signals
+and 1.4e-6 in the gas and belt state, with no fallback. The number of updates was the same on
+3 of 4 steps; PyTorch itself, started 1 µm away, keeps it on 2 of 4 and moves 0.056 mm. One
+update took 14.8 ms in ONNX Runtime against 50.2 ms in PyTorch on an RTX 2000 Ada cloud
+environment. For the export, the dummy's signals compute as tensors, so
 they trace into the `finish` graph, and in float32, because ONNX Runtime implements `atan`
 (the joint angles) for float32 only. Outside an export they compute in float64 as before.
+Export it with `python -m frontier_nedo_airbag.learned --export --model airbag-dummy --out
+bundle/`. The bundle stops a substep at a residual ratio of 1e-2 or after 60 updates, so it can
+stop before the 30 or 60 updates of the table above, whose accuracy it does not claim.
 
 ## Export
 

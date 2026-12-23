@@ -421,7 +421,10 @@ accuracy does not hold (last row of the table).
   "Zero penetrations" means no such point is past an instrument or wall surface. Between
   samples the probe capsule can still overlap the triangulated surface: up to 0.95 mm in the
   real-time case (resolution 7, 3 samples per triangle edge), 0.16 mm at resolution 9 and 0
-  with 4 samples per edge (`surface_samples: 4`, which costs more per step).
+  with 4 samples per edge (`surface_samples: 4`, which costs more per step). In the film case
+  (resolution 9, 3 samples, 300 steps of 1/360 s with a 10 mm indentation and a 10 mm sweep)
+  it reaches 0.51 mm, in the learned solution and in the float64 reference alike. A claim of
+  "penetration-free" covers the checked points, not the surface between them.
 - Real time is measured on one loaded Mac. On an idle machine wall time should come close to
   the CPU times in the table, but that was not measured.
 - The shipped guidewire model is validated on `guidewire_insertion` with the example's vessel

@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ from frontier_nedo.scene import Link, Shape
 from frontier_nedo_airbag import PROBLEMS
 from frontier_nedo_airbag.dummy import (
     Belts,
+    DummyProblem,
     DummySetup,
     Rig,
     TearSeam,
@@ -203,6 +205,7 @@ def test_hic_of_a_constant_pulse():
     assert t2 - t1 == pytest.approx(0.015, abs=2e-4)
 
 
+@pytest.mark.simulation
 def test_dummy_problem_settles_and_its_first_steps_converge():
     _needs_newton()
     problem = build_problem("airbag/dummy", {"cells": 8, "steps": 3})
@@ -228,6 +231,7 @@ def test_dummy_problem_settles_and_its_first_steps_converge():
     assert (r @ r.transpose(1, 2)) == pytest.approx(torch.eye(3).expand_as(r), abs=1e-9)
 
 
+@pytest.mark.simulation
 def test_cover_opens_by_prescription_and_the_cushion_is_solved_from_ignition():
     _needs_newton()
     s = DummySetup(cells=8, steps=1)
@@ -262,6 +266,7 @@ def test_cover_opens_by_prescription_and_the_cushion_is_solved_from_ignition():
     assert width < 0.2 < np.ptp(xn[rows], axis=0).max()
 
 
+@pytest.mark.simulation  # building the problem settles the dummy in the seat
 def test_occupant_can_be_another_urdf(tmp_path: Path):
     _needs_newton()
     copy = tmp_path / "mine"
@@ -289,3 +294,45 @@ def test_injury_summary_reads_peaks():
     out = injury_summary(times, signals)
     assert out["head_rim_contact"] == 1.0 and out["head_rim_peak_n"] == 400.0
     assert out["head_rim_contact_ms"] == pytest.approx(20.0)
+
+
+def test_free_flight_is_the_distance_a_residual_moves_a_vertex_by_inertia_alone():
+    # what free_flight() reads of a problem: step, vertex masses, free vertices
+    problem = SimpleNamespace(
+        dt=1e-3,
+        scene=SimpleNamespace(mass=torch.tensor([1e-3, 1e-3, 2.0, 1.0])),
+        free=torch.tensor([True, True, True, False]),
+    )
+    g = torch.tensor([[3.0, 4.0, 0.0], [0.0, 0.0, 1.0], [0.0, 5.0, 0.0], [9.0, 0.0, 0.0]])
+    flight = DummyProblem.free_flight(problem, g)  # type: ignore[arg-type]
+    assert flight.dtype == F64
+    # h^2 |g| / m: the same 5 N moves a light cushion vertex 2,000 times further than a link
+    assert flight.tolist() == pytest.approx([5e-3, 1e-3, 2.5e-6, 0.0], rel=1e-6)
+    assert DummyProblem.free_flight(problem, g, h=2e-3)[0] == pytest.approx(2e-2)  # type: ignore[arg-type]
+
+
+def test_an_export_keeps_no_traced_residual(monkeypatch):
+    monkeypatch.setattr(
+        "frontier_nedo.problem.Problem.gradient", lambda self, x, step: 2.0 * x, raising=True
+    )
+    problem = object.__new__(DummyProblem)
+    x, step = torch.ones(2, 3), SimpleNamespace(h=1e-3)
+    problem.__dict__["_export"] = True
+    assert problem.gradient(x, step).tolist() == (2.0 * x).tolist()  # type: ignore[arg-type]
+    assert problem.last_free_flight() is None
+    problem.__dict__["_export"] = False
+    problem.gradient(x, step)  # type: ignore[arg-type]
+    assert "_seen" in problem.__dict__
+
+
+@pytest.mark.simulation
+def test_a_problem_remembers_the_residual_it_evaluated_last():
+    _needs_newton()
+    problem = build_problem("airbag/dummy", {"cells": 8, "steps": 2})
+    assert problem.last_free_flight() is None  # type: ignore[attr-defined]
+    step = problem.begin(problem.initial())
+    x = step.start
+    problem.moved(x, step)
+    flight = problem.free_flight(problem.gradient(x, step))  # type: ignore[attr-defined]
+    assert flight.shape == (x.shape[0],) and flight[~problem.free].abs().max() == 0.0
+    assert problem.last_free_flight() == pytest.approx(flight)  # type: ignore[attr-defined]
