@@ -47,11 +47,19 @@ def test_dummy_model_loads_and_states_its_result() -> None:
     assert meta["scenarios"] == ["airbag/dummy"] and meta["substeps"] == SUBSTEPS
     assert meta["install"] == "pip install 'frontier-nedo-airbag[occupant]'"
     held = meta["held_out"]
-    assert "NaN at substep 130" in held["before_fix"]["learned_only"]
-    assert held["learned_only"]["steps_completed"] == 240
-    assert held["learned_only"]["fallback_fraction"] == 0.0
-    assert held["assisted"]["fallback_substeps"] == [5, 6, 7, 8, 9, 12, 13, 191]
+    for case in ("nominal", "rear-seat-track"):
+        row = held["cloud_eval"]["cases"][case]
+        assert row["steps_completed"] == 240 and row["fallback_fraction"] == 0.0
+        assert row["passed_fraction"] == 1.0
+    ours = held["against_reference"]["this_model"]
+    before = held["against_reference"]["previous_model"]
+    assert ours["passed_fraction"] == 1.0 and ours["fallback_fraction"] == 0.0
+    assert ours["error_mm"]["max"] < before["error_mm"]["max"]
+    assert max(v for k, v in ours["error_max_mm_by_body"].items() if k != "cushion") < 0.1
+    assert abs(ours["injury_relative_error"]["hic15"]) < 0.01
+    assert "NaN at substep 130" in held["previous_model"]["before_fix"]["learned_only"]
     assert "not claimed to improve" in meta["result"]
+    assert "does not meet the 2 mm bound" in meta["result"]
     solver = airbag_solver(DUMMY_MODEL)
     assert sum(p.numel() for p in solver.parameters()) == 113380
 

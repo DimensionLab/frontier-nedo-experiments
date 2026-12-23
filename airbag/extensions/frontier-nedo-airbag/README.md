@@ -143,6 +143,9 @@ cushion contact (`contact.cushion_exclude` in `occupant.yaml`).
 - `airbag/dummy`: rigid links, joint stiffnesses chosen rather than fitted to a test
   device, a one-node chest, no seat-foam or belt webbing mesh. Its injury values are
   screening values for comparing designs, not certification numbers.
+- `airbag/dummy`, learned model: the cushion drifts from about 22 ms on, up to 33 mm from
+  the float64 reference over the nominal 30 ms case (bound 2 mm). The dummy and its injury
+  signals stay close to the reference (see "Dummy model").
 - `airbag/dummy`, cover opening: the default start prescribes it (see above).
   `start: stowed` simulates it: the cushion is gathered into the can behind the closed
   cover, a tear seam joins the flaps, and the gas tears the seam and swings the flaps open.
@@ -266,104 +269,92 @@ solver = airbag_solver(DUMMY_MODEL)
 card(DUMMY_MODEL)["held_out"]  # the numbers below
 ```
 
-Nominal case of `configs/airbag-dummy.yaml`, 240 substeps (30 ms), on an RTX 2000 Ada:
+The model is the previous shipped model (11,089 steps on horizons up to 128 substeps)
+fine-tuned for 4,000 more steps on horizons of 128, 192 and 256 substeps, so that its
+training covers the whole 240-substep case (`configs/airbag-dummy-finetune.yaml`, on one
+RTX PRO 4000 Blackwell through Frontier's managed cloud, 3 h 45 min).
 
-| run | substeps finished | fallback | residual ratio p50 / p90 / max | error vs reference, max | penetration |
+**The dummy is accurate and the cushion is not yet.** Over the whole nominal case, the
+occupant's bodies and injury signals follow the float64 reference closely. The cushion
+membrane drifts from about 22 ms on and misses the 2 mm bound by more than ten times.
+
+**Whole rollout against the float64 reference.** Nominal case, 240 substeps (30 ms),
+learned updates only. Each substep runs up to 60 iterations and must pass the force test of
+`configs/airbag-dummy.yaml` (`acceptance: force`, ratio 0.05, float64 state). The comparison
+is with the float64 Newton reference's own 240-substep trajectory. The error is the largest
+vertex distance at each substep. Measured on a CPU (Apple M-series) with
+`scripts/evaluate_dummy.py`:
+
+| model | substeps passed | fallback | iterations mean / max | error max / p90 / p50 | largest dummy-body error |
 |---|---|---|---|---|---|
-| learned only | 240 of 240 | none | 0.0098 / 0.031 / 0.067 | 0.39 mm | 0 mm |
-| with fallback | 240 of 240 | 8 substeps (3.3 %) | 0.0098 / 0.033 / 0.065 | 1.53 mm | 0 mm |
+| shipped (long-horizon fine-tune) | 240 of 240 | none | 15.0 / 15 | 33.1 / 25.6 / 4.31 mm | 0.06 mm (sternum) |
+| previous | 240 of 240 | none | 15.0 / 17 | 44.0 / 26.4 / 1.96 mm | 0.10 mm (sternum, at ratio 0.01) |
 
-- Bounds: error 2 mm, penetration 1 mm. The error is the largest vertex error of four
-  substeps re-solved with the float64 reference along the run (`frontier-showcase`, high
-  stage in four substeps).
-- The larger error with the fallback (1.53 mm against 0.39 mm) is the check at substep 240,
-  where neither run fell back. Each check re-solves one learned step from the run's own
-  state. The two rollouts agree to 0.01 mm up to substep 128, and after the fallback at
-  substep 191 they are 4-8 mm apart, so the assisted check starts from a state where the
-  learned step errs more. The fallback's L-BFGS is in neither number; the checks at
-  substeps 1, 81 and 160 are 0.01-0.04 mm in both runs.
-- Where the fallback ran: substeps 5-9 and 12-13 (0.6-1.6 ms, as the gas starts to fill the
-  cushion) and substep 191 (23.9 ms).
-- In float32, 117 of 240 learned-only substeps end above the 1e-2 ratio that float32 claims
-  for `models/airbag.pt`.
-- Against the float64 Newton reference over 48 substeps per case, with the fallback (nominal
-  and rear seat track): the per-substep RMS error is 0.0004-0.0005 mm at the median, 0.0034
-  mm at most, with the fallback on 19-21 % of those substeps. L-BFGS alone gives
-  0.027-0.029 mm. The learned-only run was not compared over those substeps.
-- In whole time steps, which the model was not trained for, it misses both bounds: 2.41 mm
-  and 1.42 mm, with the fallback on 72 % of steps.
+The injury signals, against the reference's:
 
-**Whole rollout against the float64 reference.** The nominal case again, 240 substeps (30
-ms), learned updates only. Each substep runs up to 60 iterations and passes the force test
-of `configs/airbag-dummy.yaml` (`acceptance: force`, ratio 0.05, float64 state). The
-comparison is with the float64 Newton reference's own 240-substep trajectory. The error is
-the largest vertex distance at each substep. Measured on a CPU (Apple M-series) with
-`scripts/evaluate_dummy.py`.
-
-The dummy is accurate and the cushion is not yet. The occupant's bodies and injury signals
-follow the reference closely. The cushion membrane drifts from about 22 ms on: its error
-reaches 44 mm at most, 26 mm at the 90th percentile.
-
-
-
-| acceptance ratio | substeps passed | fallback | iterations mean / max | error max / p90 / p50 | ms per substep |
-|---|---|---|---|---|---|
-| 0.05 | 240 of 240 | none | 15.0 / 17 | 44.0 / 26.4 / 1.96 mm | 578 |
-| 0.02 (max 30 iterations) | 238 of 240 | none | 15.2 / 30 | 47.3 / 31.3 / 2.99 mm | 633 |
-| 0.01 (max 120 iterations) | 235 of 240 | none | 19.5 / 120 | 52.2 / 34.4 / 3.12 mm | 1071 |
-| 0.002 (max 120 iterations) | 188 of 240 | none | 42.2 / 120 | 35.4 / 20.6 / 3.05 mm | 1770 |
-
-At the shipped ratio (0.05), the injury signals against the reference's are:
-
-| signal | learned | reference | difference |
+| signal | reference | shipped | previous |
 |---|---|---|---|
-| HIC15 | 0.0922 | 0.0916 | +0.6 % |
-| head peak | 4.20 g | 4.23 g | -0.7 % |
-| pelvis peak | 30.7 g | 30.9 g | -0.7 % |
-| chest deflection peak | 13.85 mm | 13.85 mm | -0.05 % |
-| shoulder belt peak | 1903 N | 1903 N | -0.04 % |
-| lap belt peak | 8626 N | 8626 N | 0.0 % |
-| cushion peak pressure | 15.19 kPa | 15.12 kPa | +0.5 % |
-| head excursion peak | 62.12 mm | 62.11 mm | +0.02 % |
-| neck tension peak | 9.48 N | 9.99 N | -5.1 % |
+| HIC15 | 0.0916 | 0.0917 (+0.1 %) | 0.0922 (+0.6 %) |
+| head peak | 4.23 g | 4.23 g (+0.0 %) | 4.20 g (-0.7 %) |
+| pelvis peak | 30.9 g | 30.7 g (-0.8 %) | 30.7 g (-0.7 %) |
+| chest deflection peak | 13.85 mm | 13.87 mm (+0.1 %) | 13.85 mm (-0.0 %) |
+| shoulder belt peak | 1903 N | 1902 N (-0.1 %) | 1903 N (-0.0 %) |
+| lap belt peak | 8626 N | 8626 N (-0.0 %) | 8626 N (-0.0 %) |
+| cushion peak pressure | 15.12 kPa | 15.04 kPa (-0.5 %) | 15.19 kPa (+0.5 %) |
+| head excursion peak | 62.11 mm | 62.13 mm (+0.0 %) | 62.12 mm (+0.0 %) |
+| neck tension peak | 9.99 N | 10.56 N (+5.7 %) | 9.48 N (-5.1 %) |
 
-- The error is in the cushion membrane. Every dummy body stays within 0.11 mm of the
-  reference over the whole run (the sternum has the largest error, ratio 0.01 run). The
-  error grows from 1.4 mm at substep 100 to 7.5 mm at substep 190, then to 26-44 mm over the
-  last 50 substeps (24-30 ms), when the cushion is fully deployed.
+- The fine-tune lowered the largest error from 44 to 33 mm and brought HIC15 and head peak
+  g to within 0.1 % of the reference. It raised the error in the first 180 substeps: at
+  substep 100 it is 3.3 mm against 1.6 mm, and the median is 4.3 mm against 2.0 mm.
+- The cushion error grows slowly to 6.9 mm at substep 160, then to 14-33 mm over the last 60
+  substeps (23-30 ms), as the cushion fully deploys. The previous model followed the same
+  pattern.
 - The reference does not amplify small differences. A start perturbed by up to 1e-7 m stays
-  within 0.003 mm of it over 188 substeps. The drift is therefore the model's own error:
-  per substep, the learned step is 0.0003-0.004 mm from the reference step at a ratio of 1e-4.
-- Tighter acceptance does not reduce the drift: at ratio 0.01 it is larger, and at 0.002 the
-  model fails a fifth of the substeps.
-- The model trained with horizons up to 128 substeps, and the drift starts after that. The
-  configs now train on horizons up to 256, which covers the whole 240-substep case:
-  `configs/airbag-dummy-finetune.yaml` continues from this model, and
-  `configs/airbag-dummy.yaml` trains a wider, two-layer network from scratch. Neither had
-  finished a cloud run when this was written. Run them with
-  `frontier projects run train-dummy-finetune --on cloud --gpu any --extra articulated`.
-- The table above covers the nominal case only.
+  within 0.003 mm of it over 188 substeps. The drift is therefore the model's own error. Per
+  substep, the previous model's learned step lands 0.0003-0.004 mm from the reference step
+  at a ratio of 1e-4: the error builds up over the rollout.
+- Tighter acceptance did not reduce the previous model's drift. At ratio 0.02 (up to 30
+  iterations) the error was 47 / 31 / 3.0 mm with 238 of 240 substeps passing; at 0.01 (up
+  to 120) it was 52 / 34 / 3.1 mm with 235 passing; at 0.002 it was 35 / 21 / 3.1 mm with
+  only 188 passing.
+- A second fine-tune with the earlier settings (horizons 16-256, lr 1e-4, 3,150 steps on an
+  RTX 2000 Ada) made the drift worse: 66 / 43 / 5.3 mm. The energy objective does not match
+  whole trajectories, so more of the same training is not expected to bring the cushion
+  within 2 mm.
+- `configs/airbag-dummy.yaml` trains a wider two-layer network from scratch on horizons up
+  to 256. It has not been run to the end.
 
-**Earlier failure, now fixed.** Before `frontier-nedo` capped the per-body log step length,
-the learned-only run went NaN at substep 130 of 240 (16.1 ms), and the run with the fallback
-did too. The module housing's step length (a body with no free vertex) rose every
-iteration until float32's `exp` overflowed, and `exp(log_scale) * 0` gave NaN. The fallback
-test (`ratio > 0.05`) let the NaN through. Both are fixed: the step length is capped, and a
-non-finite step now falls back from the step's start with fresh solver memory.
+**Both evaluation cases on the GPU.** These are Frontier's own evaluation at the end of the
+cloud run (float32 state, force test at ratio 0.05, up to 60 iterations), with no reference:
+
+| case | substeps passed | fallback | iterations mean / max | residual ratio p50 / p90 | ms per substep |
+|---|---|---|---|---|---|
+| nominal | 240 of 240 | none | 15.0 / 15 | 0.0031 / 0.024 | 2255 |
+| rear seat track | 240 of 240 | none | 15.0 / 16 | 0.0032 / 0.023 | 2255 |
+
+The rear-seat-track case has not been compared with a reference over its whole rollout.
+
+**Previous model: earlier failure, now fixed.** Before `frontier-nedo` capped the per-body
+log step length, the previous model's learned-only run went NaN at substep 130 of 240 (16.1
+ms), and the run with the fallback did too. The module housing's step length (a body with
+no free vertex) rose every iteration until float32's `exp` overflowed, and
+`exp(log_scale) * 0` gave NaN. The fallback test (`ratio > 0.05`) let the NaN through. Both
+are fixed: the step length is capped, and a non-finite step now falls back from the step's
+start with fresh solver memory. The card keeps the previous model's earlier checks under
+`held_out.previous_model`.
 
 This model covers `airbag/dummy`; `models/airbag.pt` covers the other scenarios. The two
 were not run on the same case, so neither is claimed better than the other.
 
 **Export.** The model exports in iteration mode (`frontier_deploy.learned_solver.export_solver`):
-six ONNX graphs, run by ONNX Runtime without PyTorch. Over 4 parity steps, ONNX Runtime
-matches PyTorch to 0.022 mm in position (2.2e-5 m), 0.3 % in the signals and 2.6e-7 in the gas
-state. The iteration count is the same on every step, and the fallback runs on the same
-step in both. One iteration takes 21.5 ms in ONNX Runtime against 67.6 ms in PyTorch, as
-measured by the export's parity run on the cloud environment. For the export, the
-dummy's signals compute as tensors, so they trace into the `finish` graph, and in float32,
-because ONNX Runtime implements `atan` (the joint angles) for float32 only. Outside an
-export they compute in float64 as before. The first attempt failed because the signals
-were Python floats.
+six ONNX graphs, run by ONNX Runtime without PyTorch. Parity has not been measured for these
+weights. For the previous weights, over 4 parity steps ONNX Runtime matched PyTorch to 0.022 mm
+in position (2.2e-5 m), 0.3 % in the signals and 2.6e-7 in the gas state, with the same
+iteration count on every step. One iteration took 21.5 ms in ONNX Runtime against 67.6 ms in
+PyTorch on the cloud environment. For the export, the dummy's signals compute as tensors, so
+they trace into the `finish` graph, and in float32, because ONNX Runtime implements `atan`
+(the joint angles) for float32 only. Outside an export they compute in float64 as before.
 
 ## Export
 

@@ -1,10 +1,11 @@
 # Fine-tune of the shipped airbag/dummy model (models/airbag-dummy.pt: one block, no
 # pooling) for whole-deployment rollouts: the same problem and evaluation as
-# airbag-dummy.yaml, horizons to 256 substeps (the shipped model saw at most 128), 5 % of
-# committed steps finished classically, and a lower learning rate (3e-4 made a fine-tuned
-# airbag model worse).
+# airbag-dummy.yaml, on long horizons only (128-256 substeps), 5 % of committed steps
+# finished classically. The shipped model is this config run once, for 4,000 steps, from
+# the model before it. With horizons 16-256 and lr 1e-4 instead, 3,150 steps made the
+# cushion's whole-rollout error worse (max 66 mm against 44 mm); see the README.
 #
-#   frontier projects run train-dummy-finetune --on cloud --gpu 4090 --time 4h --extra articulated
+#   frontier projects run train-dummy-finetune --on cloud --gpu any --time 4h --extra articulated
 task: learned_solver
 name: airbag-dummy-finetune
 description: Driver airbag and a belted, seated occupant dummy; the shipped model fine-tuned on whole 30 ms deployments.
@@ -13,7 +14,7 @@ model:
   name: airbag-dummy
   package: frontier_nedo_airbag
   resource: models/airbag-dummy.pt
-  sha256: a970f730a61a8643dd2e0813a379d820e3a195a5b86a358e14f94db7210c39cb
+  sha256: 3a2995a6012ea2153bb52418cb14c849d857353dcfb870f9975115a952d1343c
 scenarios:
   - {name: airbag/dummy, weight: 1.0, params: {substeps: 4}}
 train:
@@ -21,10 +22,10 @@ train:
   batch_size: 8
   pool_size: 16
   case_uses: 4
-  lr: 1.0e-4
+  lr: 2.0e-4
   warmup_steps: 200
   iteration_budgets: [10, 15, 20, 30]
-  horizons: [16, 32, 64, 128, 256]
+  horizons: [128, 192, 256]
   horizon_unlock_steps: 600
   horizon_max_active: 5
   curriculum_steps: 0
