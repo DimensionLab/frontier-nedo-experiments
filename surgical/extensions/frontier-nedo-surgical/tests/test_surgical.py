@@ -10,7 +10,7 @@ from frontier_nedo import NeDO, Problem
 
 from frontier_nedo_surgical import PROBLEMS
 from frontier_nedo_surgical.guidewire import BarrierLumen, FramedRod
-from frontier_nedo_surgical.realtime import FusedStep, Scatter, export_onnx, step
+from frontier_nedo_surgical.realtime import FusedStep, Scatter, TracedRunner, export_onnx, step
 from frontier_nedo_surgical.verification import (
     contact_distances,
     converged_step,
@@ -159,6 +159,19 @@ def test_onnx_step_matches_torch(tmp_path) -> None:
     a, _ = step(fused, problem, state)
     b, _ = step(fused, problem, state, runner=OnnxRunner(path, threads=1))
     assert float((a.x - b.x).norm(dim=-1).max()) < 1e-6
+
+
+def test_traced_step_matches_torch_with_and_without_torchscript(monkeypatch) -> None:
+    """PyTorch 2.16 has no TorchScript: the documented runner still works there."""
+    problem = organ()
+    state = advanced(problem, 12)
+    fused = FusedStep.from_problem(problem, solver(), 3)
+    a, _ = step(fused, problem, state)
+    b, _ = step(fused, problem, state, runner=TracedRunner(fused, problem))
+    assert float((a.x - b.x).norm(dim=-1).max()) < 1e-6
+    monkeypatch.delattr(torch.jit, "trace", raising=False)
+    c, _ = step(fused, problem, state, runner=TracedRunner(fused, problem))
+    assert torch.equal(a.x, c.x)
 
 
 def test_converged_step_beats_lbfgs_on_the_wire() -> None:

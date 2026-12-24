@@ -603,7 +603,8 @@ def export_onnx(fused: FusedStep, path: str | Path, *, opset: int = 17) -> Path:
 class TracedRunner:
     """The step as a frozen TorchScript graph: no Python between operators.
 
-    About a third faster than the eager module on one CPU thread at these sizes."""
+    About a third faster than the eager module on one CPU thread at these sizes. PyTorch 2.16
+    removed TorchScript; there the module itself runs, with the same results."""
 
     def __init__(self, fused: FusedStep, problem: Problem) -> None:
         hg, hu, ls = initial_memory(fused)
@@ -617,8 +618,10 @@ class TracedRunner:
             fused.offsets_at(problem, problem.dt),
             fused.offsets_at(problem, 0.0),
         )
-        with torch.no_grad():
-            self.graph = torch.jit.freeze(cast(Any, torch.jit.trace(fused, example)).eval())
+        self.graph: Any = fused
+        if hasattr(torch.jit, "trace"):
+            with torch.no_grad():
+                self.graph = torch.jit.freeze(cast(Any, torch.jit.trace(fused, example)).eval())
 
     def __call__(self, inputs: list[torch.Tensor]) -> tuple[torch.Tensor, ...]:
         with torch.no_grad():
