@@ -154,6 +154,8 @@ class BarrierLumen(ObstacleContact):
         return cubic_slope(d, self.dhat) if self.kind == "cubic" else barrier_slope(d, self.dhat)
 
     def distances(self, x: torch.Tensor, ctx: StepContext, previous: bool = False) -> torch.Tensor:
+        if not previous and (found := self.nearest(x[self.vertices], ctx)) is not None:
+            return found[0] - self.rod_radius
         if self._windowed(ctx) and not previous and self.base(ctx) is None:
             return self.gap_normal(x[self.vertices], ctx)[0]
         return super().distances(x, ctx, previous) - self.rod_radius
@@ -250,10 +252,15 @@ class BarrierLumen(ObstacleContact):
             ctx.lagged[key] = self._window_start(x[self.vertices].detach(), ctx)
         if not frictional(self.mu) or not self.obstacles:
             return
-        p = x[self.vertices].detach().requires_grad_(True)
-        with torch.enable_grad():
-            d = torch.stack([o.sdf(p, ctx) for o in self.obstacles]).min(0).values
-            (n,) = torch.autograd.grad(d.sum(), p)
+        p = x[self.vertices].detach()
+        found = self.nearest(p, ctx)
+        if found is not None:
+            d, n, _ = found
+        else:
+            p.requires_grad_(True)
+            with torch.enable_grad():
+                d = torch.stack([o.sdf(p, ctx) for o in self.obstacles]).min(0).values
+                (n,) = torch.autograd.grad(d.sum(), p)
         gap = d.detach() - self.rod_radius
         ctx.lagged[f"{self.name}/load"] = self.normal_force(gap)
         ctx.lagged[f"{self.name}/normal"] = torch.nn.functional.normalize(n, dim=-1)
@@ -268,12 +275,7 @@ class BarrierLumen(ObstacleContact):
             n = ctx.lagged[f"{self.name}/normal"].to(x)
             u = x[self.vertices] - ctx.x_prev[self.vertices]
             ut = u - (u * n).sum(-1, keepdim=True) * n
-            e = (
-                e
-                + (
-                    self.mu * load.to(x) * smooth_norm(safe_norm(ut), self.v_eps * ctx.h)
-                ).sum()
-            )
+            e = e + (self.mu * load.to(x) * smooth_norm(safe_norm(ut), self.v_eps * ctx.h)).sum()
         return e
 
     def forces(self, x: torch.Tensor, ctx: StepContext) -> torch.Tensor:
@@ -729,9 +731,7 @@ class GuidewireProblem(Problem):
         caps = x.new_full((x.shape[0],), float(self.meta["max_move"]))
         caps[self.meta["tags"]["ghosts"]] = float(self.meta["max_ghost_move"])
         length = safe_norm(out)
-        cut = torch.where(
-            length > caps.to(x), caps.to(x) / length.clamp_min(1e-30), 1.0
-        )
+        cut = torch.where(length > caps.to(x), caps.to(x) / length.clamp_min(1e-30), 1.0)
         out = out * cut[:, None]
         factor = (safe_norm(out) / safe_norm(update).clamp_min(1e-30)).clamp_max(1.0)
         return out, torch.where(safe_norm(update) > 0, factor, torch.ones_like(factor))
