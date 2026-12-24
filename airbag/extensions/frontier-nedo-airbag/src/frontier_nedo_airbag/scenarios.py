@@ -82,6 +82,12 @@ TORSO_RADII = (0.11, 0.17, 0.22)
 TORSO_CENTRE = (0.0, 0.0, 0.42)
 CORE_SHEAR = 5e6  # Pa, head core (skull and brain lumped as one stiff solid)
 TISSUE_POISSON = 0.476
+# a rollout ends where the occupant's soft tissue is stretched further than this: under the
+# nominal 35 g pulse the 8 kPa tissue flows around its cores (1.9 times its length at 16 ms,
+# 3.3 at 40 ms, also in the converged solution). Human belly fat is reported to fail at a
+# stretch of 1.21 (Sommer et al., as quoted in later reviews). The
+# limit sits above it on purpose: it marks a state that cannot be right, not an injury.
+TISSUE_STRETCH_LIMIT = 1.5
 FABRIC_POISSON = 0.25
 CONTACT_RADIUS = 0.006  # m
 CONTACT_QUERY = 0.024
@@ -278,7 +284,16 @@ def build(s: Setup, device: torch.device | str = "cpu") -> Problem:
         scale[torch.nonzero(head_tet).flatten()[head_core_t.to(dev)]] = CORE_SHEAR / s.tissue_mu
         young = 2.0 * s.tissue_mu * (1.0 + TISSUE_POISSON)
         mu_t, lam_t = stable_lame(young, TISSUE_POISSON)
-        terms.append(SolidHyperelastic(scene, tissue_tets, mu=mu_t, lam=lam_t, scale=scale))
+        terms.append(
+            SolidHyperelastic(
+                scene,
+                tissue_tets,
+                mu=mu_t,
+                lam=lam_t,
+                scale=scale,
+                stretch_limit=TISSUE_STRETCH_LIMIT,
+            )
+        )
 
     vent_area = 2 * math.pi * (0.5 * s.vent_diameter) ** 2
     inflated = s.start == "inflated"

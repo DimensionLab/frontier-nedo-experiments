@@ -3,10 +3,12 @@
 withdrawn, :func:`examples` returns none.
 
 :data:`AIRBAG`, an occupant's soft head and thorax loading an inflated, venting driver
-airbag, is wrong over its 40 ms: from about 16 ms the thorax's elements collapse into spikes
-and the head deforms, while the steps are accepted. The spec stays here so that
-the fault can be reproduced; it goes back into the gallery when its whole run keeps every
-element's volume.
+airbag, is wrong over its 40 ms. The tissue (shear modulus 8 kPa) is too soft for a 35 g
+pulse: it flows around the stiff cores into spikes. The converged float64 solution does the
+same, and the shipped solver stays within 0.09 mm of it for the first 23 ms, so the model is
+at fault and not the solver. Runs now stop where the tissue passes its stretch limit
+(``scenarios.TISSUE_STRETCH_LIMIT``). The spec stays here to reproduce the fault; it goes back
+into the gallery with a tissue model that lasts the whole run.
 
 It runs the shipped default (:mod:`frontier_nedo_airbag.learned`): the shipped model, four
 substeps per time step, float64 state, learned updates until the residual falls to 1e-3 of
