@@ -7,7 +7,7 @@ python -m frontier.examples run oring-seal --picture oring-seal.png --film oring
 python -m frontier.examples run composite-forming --picture composite-forming.png --film composite-forming.gif
 ```
 
-In `composite-forming` a classical solver finishes 7 of the 60 steps.
+In `composite-forming` a classical solver finishes a few of the 60 steps: 2, 4 and 7 in three runs.
 
 - [What it can simulate, the models and their accuracy](extensions/frontier-nedo-industrial/README.md)
 - `extensions/frontier-nedo-industrial/src/`: the code, the trained models and the training settings

@@ -32,8 +32,8 @@ No machine at hand? See
 python -m frontier.examples run organ-probe --picture organ.png --film organ.gif
 ```
 
-A surgical probe presses a soft organ and sweeps along it. After one to two minutes the command
-prints
+A surgical probe presses a soft organ and sweeps along it. The command says what it is doing, and
+after about a minute and a half it prints
 
 ```text
 Liver lobe under a laparoscopic probe
@@ -49,16 +49,19 @@ Open `organ.gif`. Your forces should agree to about two digits.
 
 ## All examples
 
-| Example | What is solved | Solver | | GPU memory | Time |
+| Example | What is solved | Solver | GPU memory | RTX 2000 Ada | RTX A4000 |
 |---|---|---|---|---|---|
-| `organ-probe` | A soft organ under a laparoscopic probe | trained | 3D | 0.3 GB | 2 min |
-| `guidewire` | A guidewire pushed and rolled through two vessel bends | trained | 3D | 0.3 GB | 2 min |
-| `door-harness` | A cable harness through a moving car door hinge | trained | 3D | 0.3 GB | 5 min |
-| `oring-seal` | An O-ring squeezed in its groove | trained | 3D | 0.2 GB | 2 min |
-| `composite-forming` | A woven blank formed over a double dome | trained; a classical solver finishes 7 of 60 steps | 3D | 0.3 GB | 1 min |
+| `organ-probe` | A soft organ under a laparoscopic probe | trained | 0.3 GB | 92 s | 93 s |
+| `guidewire` | A guidewire pushed and rolled through two vessel bends | trained | 0.3 GB | 78 s | 113 s |
+| `door-harness` | A cable harness through a moving car door hinge | trained | 0.3 GB | 256 s | 499 s |
+| `oring-seal` | An O-ring squeezed in its groove | trained | 0.2 GB | 111 s | 72 s |
+| `composite-forming` | A woven blank formed over a double dome | trained; a classical solver finishes 2 to 7 of 60 steps | 0.3 GB | 39 s | 84 s |
 
-Times include the picture and the film, on an NVIDIA RTX 2000 Ada with 16 GB. The command prints
-how many steps a classical solver had to finish. `python -m frontier.examples describe door-harness`
+The last two columns are single measured runs from the command to the finished picture and film, both on
+rented machines with 16 GB of GPU memory. The A4000 machine has a processor from 2017, and the processor
+matters as much as the card. The RTX 2000 Ada was measured with an earlier version that drew more slowly.
+Installing took 2 to 6 minutes before that, mostly for the download. The command prints how many steps
+a classical solver had to finish. `python -m frontier.examples describe door-harness`
 lists the inputs you can change with `--params`, and `--level coarse` or `fine` changes the mesh.
 
 | | |
