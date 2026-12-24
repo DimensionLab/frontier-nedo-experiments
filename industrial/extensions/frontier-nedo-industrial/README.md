@@ -284,7 +284,10 @@ file per case plus a Markdown table:
 - **surrogate+learned**: the surrogate with the learned solver alone.
 - **surrogate+hybrid**: the surrogate with the learned solver, and Newton for every step
   whose residual ratio is above 1e-2 or not finite (a structural fallback).
-
+- **surrogate+krylov** (with `--preconditioner FAMILY=ic0`): the surrogate with the Newton
+  reference whose linear systems are solved by preconditioned conjugate gradients (see the
+  frontier-nedo README). The learned preconditioner is a separate package. Write to
+  hello@dimensionlab.org for access.
 
 Outside its training range (`hybrid.FAMILIES[...]["valid"]`) the surrogate hands the step
 to the physics model (a fluid fallback). The uncertainty bound is the surrogate+hybrid

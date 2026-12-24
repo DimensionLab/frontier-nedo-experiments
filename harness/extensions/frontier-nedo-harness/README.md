@@ -142,8 +142,7 @@ contact model:
 | cubic, `gap_ratio` 0.25 | 0.036 | 22 % | up to 4.6 mm, on the contacting vertices |
 | cubic, `gap_ratio` 1 | 0.011 | 92 % | up to 11 mm, on the 10 contacting vertices; median vertex 0.1 mm |
 
-With `gap_ratio` 1 the learned step meets the 1 mm error bound at 4 B (0.5 mm). It also
-reaches 1e-2 faster than Newton and L-BFGS on the same host (154 ms against 255 and 515 ms).
+With `gap_ratio` 1 the learned step meets the 1 mm error bound at 4 B (0.5 mm).
 The penalty stays the default of the scenarios. The shipped model is trained with the cubic
 barrier at `gap_ratio` 1 in every harness scenario (`configs/harness.yaml`), and the door
 example runs it that way.

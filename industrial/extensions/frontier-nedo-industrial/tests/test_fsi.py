@@ -9,7 +9,6 @@ from collections.abc import Sequence
 import numpy as np
 import pytest
 import torch
-from frontier.solvers import reference
 from frontier_nedo.pressure import SurfacePressureLoad
 
 from frontier_nedo_industrial.fsi.common import PanelPressure, wind_vector
@@ -103,6 +102,30 @@ def test_surrogate_adapter_scales_the_coefficient_by_dynamic_pressure() -> None:
     calls = model.calls
     load.nodal_forces(p.scene.rest, ctx)  # same shape and controls: cached
     assert model.calls == calls
+
+
+def test_newton_krylov_structure_matches_the_reference_without_fallback() -> None:
+    from frontier_nedo_industrial.fsi import hybrid, study
+
+    params = dict(TRACKER)
+    common = {"scenario": "solar_tracker", "load": "panel", "two_way": True}
+    ref = study.run(params, structure="reference", **common)
+    out = study.run(params, structure="krylov", inner=hybrid.newton_krylov("ic0"), **common)
+    assert out["structural_fallbacks"] == 0
+    assert out["pcg_iterations"] > 0 and out["newton_iterations"] > 0
+    assert float((out["final_x"] - ref["final_x"]).norm(dim=-1).max()) < 1e-6
+
+
+def test_the_learned_preconditioner_is_asked_for_and_not_replaced(monkeypatch) -> None:
+    from frontier_nedo import newton_krylov
+
+    from frontier_nedo_industrial.fsi import hybrid
+
+    monkeypatch.setattr(newton_krylov, "entry_points", lambda group: [])
+    with pytest.raises(newton_krylov.MissingPreconditioner, match="hello@dimensionlab.org"):
+        hybrid.newton_krylov("factor.pt")
+    with pytest.raises(newton_krylov.MissingPreconditioner):
+        build("solar_tracker", {**TRACKER, "newton_krylov": {"factor": "factor.pt"}})
 
 
 def test_tracker_face_pressure_comes_in_as_an_input_field() -> None:
