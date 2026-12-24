@@ -9,29 +9,17 @@ contact forces and head motion in seconds instead of hours.
 
 ## Install
 
-This package is the own code of the **NeDO airbag example** project in
-[frontier-nedo-experiments](https://github.com/DimensionLab/frontier-nedo-experiments/tree/main/airbag).
-The simplest start is the project: `frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=airbag"`.
-To install the package alone:
+This package is part of [NeDO experiments](https://github.com/DimensionLab/frontier-nedo-experiments). Follow the install
+there: it brings NeDO, the SDK and this package.
 
-In Frontier: **Resources → Extensions → Community extensions → Airbag deployment and
-occupant contact → Install**, or paste this repository's link into **Install from GitHub**.
-From a shell, into the Python environment of a Frontier runtime:
+The seated occupant dummy (`airbag/dummy`) and its model also need NVIDIA Newton:
 
 ```bash
-pip install "git+https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=airbag/extensions/frontier-nedo-airbag"
+uv pip install -e './airbag/extensions/frontier-nedo-airbag[occupant]'
 ```
 
-It needs `frontier-nedo` and the Frontier SDK (`frontier.solvers`), which every Frontier
-runtime has.
-
-The seated occupant dummy (`airbag/dummy`) and its model need the `occupant` extra (NVIDIA
-Newton for the articulation, trimesh for the scene meshes), which Frontier runtimes do not
-include:
-
-```bash
-pip install 'frontier-nedo-airbag[occupant]'
-```
+On a Frontier server, open the project instead:
+`frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=airbag"`.
 
 ## Problems
 
@@ -263,11 +251,7 @@ and the run follows that branch: 22-63 mm from the Newton trajectory over 12 tim
 
 `models/airbag-dummy.pt` is a second NeDO model (113,380 parameters, weights and a card,
 loaded without pickle), trained on `airbag/dummy` with the energy alone, in four substeps
-per time step with float32 state. It needs the `occupant` extra:
-
-```bash
-pip install 'frontier-nedo-airbag[occupant]'
-```
+per time step with float32 state. It needs the `occupant` extra (see [Install](#install)).
 
 ```python
 from frontier_nedo_airbag.learned import DUMMY_MODEL, airbag_solver, card
@@ -278,8 +262,7 @@ card(DUMMY_MODEL)["held_out"]  # solver settings, and the evaluation at 15 updat
 
 The model was trained for 11,089 steps on horizons up to 128 substeps, then fine-tuned for
 4,000 more steps on horizons of 128, 192 and 256 substeps, so that its training covers the
-whole 240-substep case (`configs/airbag-dummy-finetune.yaml`, on one RTX PRO 4000 Blackwell
-through Frontier's managed cloud, 3 h 45 min).
+whole 240-substep case (`configs/airbag-dummy-finetune.yaml`, 3 h 45 min on one RTX PRO 4000 Blackwell).
 
 **The occupant is accurate over the whole deployment. The cushion is within 2 mm of the
 reference for about the first 20 of 30 ms, not after.**
@@ -304,11 +287,8 @@ setting; the force test alone does not show the difference.
 "Within 2 mm" is the share of substeps 1 to 189. Set the updates with `iterations` in the
 evaluation cases; `configs/airbag-dummy-evaluate.yaml` runs the shipped model on both cases.
 
-**Speed.** The time per substep depends on the host as much as on the GPU: the same network
-took 5.1 s at 30 updates and 8.1 to 10.5 s at 60 on an RTX 2000 Ada. The float64 reference takes
-about 26 s per substep on that GPU, estimated from the length of a run that solved 180
-substeps. By that estimate the learned solver is about 2 to 3 times faster than the
-reference at 60 updates and 3.5 to 5 times at 30. Neither is real time.
+**Not real time.** A substep of 0.125 ms takes seconds on the GPUs in the table. The time depends on
+the host as much as on the GPU.
 
 **Occupant and cushion pressure over the whole case**, against the reference:
 

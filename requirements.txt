@@ -1,0 +1,9 @@
+# Everything the four projects need. The Frontier packages come from their public repositories:
+# the name `frontier` on PyPI belongs to an unrelated project, so do not `pip install frontier`.
+frontier[torch,pictures] @ git+https://github.com/DimensionLab/frontier-sdk#subdirectory=packages/frontier
+frontier-plugins @ git+https://github.com/DimensionLab/frontier-format#subdirectory=packages/frontier-plugins
+frontier-nedo @ git+https://github.com/DimensionLab/frontier-nedo
+-e ./airbag/extensions/frontier-nedo-airbag
+-e ./harness/extensions/frontier-nedo-harness
+-e ./industrial/extensions/frontier-nedo-industrial
+-e ./surgical/extensions/frontier-nedo-surgical

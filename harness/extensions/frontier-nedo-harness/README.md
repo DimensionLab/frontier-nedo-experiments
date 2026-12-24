@@ -11,20 +11,11 @@ Apache-2.0. Built on the Frontier SDK (`frontier.solvers`) and `frontier-nedo`.
 
 ## Install
 
-This package is the own code of the **NeDO harness example** project in
-[frontier-nedo-experiments](https://github.com/DimensionLab/frontier-nedo-experiments/tree/main/harness).
-The simplest start is the project: `frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=harness"`.
-To install the package alone:
+This package is part of [NeDO experiments](https://github.com/DimensionLab/frontier-nedo-experiments). Follow the install
+there: it brings NeDO, the SDK and this package.
 
-Into the Frontier runtime, next to `frontier-nedo`:
-
-```bash
-pip install git+https://github.com/DimensionLab/frontier-nedo
-pip install "git+https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=harness/extensions/frontier-nedo-harness"
-python -m frontier_plugins --json   # shows frontier-nedo-harness and its API range
-```
-
-The problems are then `harness/<scenario>` in any learned-solver job.
+On a Frontier server, open the project instead:
+`frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=harness"`.
 
 ## Use
 
@@ -217,8 +208,6 @@ SDK the report says `"reference": "lbfgs"`.
 - the heavy elastica and the catenary (`frontier_nedo_harness.references`) as external
   references, with the case's own section and spacing.
 
-Results: see `VERIFY.md`.
-
 ## Limits
 
 - No torsion; the section is isotropic. Twist-driven loops of thick bundles are not modelled.
@@ -227,7 +216,7 @@ Results: see `VERIFY.md`.
   in the geometry but not in the reported strain.
 - Under tension a bundle stretches more than the real one: 0.2 to 0.6 % for 9 to 12 mm
   bundles hanging over 1.8 m, several per cent for 5 mm. Sag under tension is slightly
-  too large (catenary check in `VERIFY.md`).
+  too large.
 - One effective modulus per bundle (2 MPa default: EI 6.1e-5 N m² at 5 mm, 9.8e-4 at 10 mm,
   7.9e-2 at 30 mm). Measured bundles differ by a factor of several; set `modulus` or a
   `custom` section from measurements. No temperature dependence, creep or set.

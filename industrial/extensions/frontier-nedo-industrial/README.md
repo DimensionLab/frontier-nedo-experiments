@@ -9,19 +9,11 @@ fluid-structure interaction). Apache-2.0.
 
 ## Install
 
-This package is the own code of the **NeDO industrial example** project in
-[frontier-nedo-experiments](https://github.com/DimensionLab/frontier-nedo-experiments/tree/main/industrial).
-The simplest start is the project: `frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=industrial"`.
-To install the package alone:
+This package is part of [NeDO experiments](https://github.com/DimensionLab/frontier-nedo-experiments). Follow the install
+there: it brings NeDO, the SDK and this package.
 
-Into the Python environment of a Frontier runtime:
-
-```bash
-pip install "git+https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=industrial/extensions/frontier-nedo-industrial"
-```
-
-It needs `frontier-nedo` and the Frontier SDK. The FSI data generator and the packaged
-surrogate use `frontier-data` and `frontier-deploy`, which every Frontier runtime has.
+On a Frontier server, open the project instead:
+`frontier projects clone "https://github.com/DimensionLab/frontier-nedo-experiments#subdirectory=industrial"`.
 
 ## Scenarios
 
@@ -165,43 +157,40 @@ are below what the coupling tolerance resolves, and well below the surrogate's o
 
 ## Results
 
-Hardware: Apple M-series laptop, CPU and MPS, shared with other work. The learned solvers
-are the checkpoints trained on RunPod for the earlier `learned_solver` branches (30 000
-steps each), loaded unchanged into `NeDO`.
+The learned solvers here are one-block NeDO networks trained for 30,000 steps on each field.
 
-### Composites, seals, fracture (#137 checkpoints, 20 solver iterations per step)
+### Composites, seals, fracture (20 solver iterations per step)
 
 Residual ratio = gradient norm after the solver over the norm before, per step, median.
-The baseline is the SDK's 20-iteration L-BFGS from the same start.
 
-| Case | Learned | Baseline | Note |
-|---|---|---|---|
-| Hemisphere draping, 0 deg | 0.020 | 0.200 | |
-| Hemisphere draping, 45 deg | 0.025 | 0.204 | |
-| Double dome | 0.013 | 0.196 | |
-| Battery cover | 0.043 | 0.191 | in-plane collapse at corners |
-| O-ring, 25 % squeeze | 0.036 | 0.377 | force 4.84 N/mm |
-| O-ring, 12 % squeeze | 0.059 | 0.555 | |
-| Lip seal | 0.045 | 0.342 | |
-| Door seal | 0.081 | 0.270 | outputs invalid above about 16 % compression |
-| Glass, corner drop | 0.396 | 0.627 | not converged |
-| Glass, flat drop | 0.426 | 0.751 | not converged |
-| Ceramic tile | 0.429 | 0.484 | not converged |
-| Glass on foam | 0.441 | 0.791 | not credible |
+| Case | Learned | Note |
+|---|---|---|
+| Hemisphere draping, 0 deg | 0.020 | |
+| Hemisphere draping, 45 deg | 0.025 | |
+| Double dome | 0.013 | |
+| Battery cover | 0.043 | in-plane collapse at corners |
+| O-ring, 25 % squeeze | 0.036 | force 4.84 N/mm |
+| O-ring, 12 % squeeze | 0.059 | |
+| Lip seal | 0.045 | |
+| Door seal | 0.081 | outputs invalid above about 16 % compression |
+| Glass, corner drop | 0.396 | not converged |
+| Glass, flat drop | 0.426 | not converged |
+| Ceramic tile | 0.429 | not converged |
+| Glass on foam | 0.441 | not credible |
 
-### Structures, magnetics, wind membrane (#139 checkpoint, Newton reference, 4 steps)
+### Structures, magnetics, wind membrane (Newton reference, 4 steps)
 
-| Case | Learned | Baseline | Error vs reference, p50 |
-|---|---|---|---|
-| SIMP bracket | 1.64 | 1.00 | 8.2 mm (void voxels dominate) |
-| MAE beam | 1.02 | 1.43 | 0.68 mm |
-| Magnetic rod | 1.15 | 1.08 | 9.3 mm |
-| Relay armature | 1.04 | 1.00 | 0.11 mm |
-| Busbar | 1.19 | 1.00 | 1.03 mm |
-| Wind membrane, 20 m/s | 0.93 | 1.00 | 1.27 mm (deflection 30.2 mm, load 1842 N) |
+| Case | Learned | Error vs reference, p50 |
+|---|---|---|
+| SIMP bracket | 1.64 | 8.2 mm (void voxels dominate) |
+| MAE beam | 1.02 | 0.68 mm |
+| Magnetic rod | 1.15 | 9.3 mm |
+| Relay armature | 1.04 | 0.11 mm |
+| Busbar | 1.19 | 1.03 mm |
+| Wind membrane, 20 m/s | 0.93 | 1.27 mm (deflection 30.2 mm, load 1842 N) |
 
 A ratio near or above 1 means the learned solver does not reduce the residual: these
-stiff parts are not learned. This confirms what #139 found.
+stiff parts are not learned. Use the Newton reference for them.
 
 ### Panel method
 
@@ -221,16 +210,16 @@ k_theta = 30 kN m/rad, wind 25 m/s horizontal, 3 load steps. Truth = Newton refe
 two-way (interface residual below 0.1 mm, 3 coupling iterations per step). Panel method at
 5 and 10 degrees, stalled-plate strips at 30 and 60 degrees.
 
-| Stow | Coupling | Twist | Hinge moment | Load | Shape error | Wall |
-|---|---|---|---|---|---|---|
-| 5 deg | two-way (truth) | 0.799 deg | 418 N m | 785 N | (truth) | 160 s |
-| 5 deg | one-way | 0.677 deg | 354 N m | 690 N | 2.4 mm | 53 s |
-| 10 deg | two-way (truth) | 1.558 deg | 816 N m | 1537 N | (truth) | 234 s |
-| 10 deg | one-way | 1.333 deg | 698 N m | 1361 N | 4.5 mm | 83 s |
-| 30 deg | two-way (truth) | 1.917 deg | 1004 N m | 2390 N | (truth) | 168 s |
-| 30 deg | one-way | 1.878 deg | 984 N m | 2297 N | 0.9 mm | 95 s |
-| 60 deg | two-way (truth) | 1.500 deg | 785 N m | 3326 N | (truth) | 200 s |
-| 60 deg | one-way | 1.557 deg | 815 N m | 3297 N | 1.0 mm | 61 s |
+| Stow | Coupling | Twist | Hinge moment | Load | Shape error |
+|---|---|---|---|---|---|
+| 5 deg | two-way (truth) | 0.799 deg | 418 N m | 785 N | (truth) |
+| 5 deg | one-way | 0.677 deg | 354 N m | 690 N | 2.4 mm |
+| 10 deg | two-way (truth) | 1.558 deg | 816 N m | 1537 N | (truth) |
+| 10 deg | one-way | 1.333 deg | 698 N m | 1361 N | 4.5 mm |
+| 30 deg | two-way (truth) | 1.917 deg | 1004 N m | 2390 N | (truth) |
+| 30 deg | one-way | 1.878 deg | 984 N m | 2297 N | 0.9 mm |
+| 60 deg | two-way (truth) | 1.500 deg | 785 N m | 3326 N | (truth) |
+| 60 deg | one-way | 1.557 deg | 815 N m | 3297 N | 1.0 mm |
 
 - At low stow the centre of pressure is ahead of the tube, so the twist raises the incidence
   and the load: one-way coupling is 14 to 15 % low on twist and moment and 11 to 12 % low on load. The
@@ -239,24 +228,24 @@ two-way (interface residual below 0.1 mm, 3 coupling iterations per step). Panel
 - At 30 degrees the difference is 2 %. At 60 degrees the strip model's centre of pressure
   moves aft as the tilt rises, so two-way coupling lowers the twist by 4 %: one-way is
   conservative there, but only as far as the assumed centre-of-pressure law holds.
-- **The learned solver does not move this structure.** The #139 checkpoint leaves the twist
+- **The learned solver does not move this structure.** It leaves the twist
   at 0.002 to 0.009 degrees (residual ratio 0.9 to 3.9, shape error 16 to 38 mm), and at
   60 degrees two-way it drifts off (219 mm, 30 coupling iterations without converging).
-  The glass plate is as stiff as the parts #139 did not learn. Use the Newton reference.
+  The glass plate is as stiff as the parts above that were not learned. Use the Newton reference.
 
 ### Hybrid FSI: soft gripper
 
 Finger R = 10 mm, L = 100 mm, wall E t = 1.2 kN/m, 50 kPa gauge charge, dead volume 2 x the
 chamber, object radius 15 mm, 4 load steps. Truth = Newton on the monolithic gas energy.
 
-| Supply | Coupling | Pressure | Bend | Tip | Grip force | Shape error | Coupling its | Wall |
-|---|---|---|---|---|---|---|---|---|
-| metered charge | monolithic (truth) | 44.7 kPa | 30.7 deg | 22.2 mm | 1.00 N | (truth) | — | 358 s |
-| metered charge | partitioned two-way | 44.7 kPa | 30.7 deg | 22.2 mm | 1.00 N | 0.39 mm | 24.8 | 2404 s |
-| metered charge | one-way | 50.0 kPa | 4.9 deg | 6.5 mm | 0 | 20.0 mm | 1 | 191 s |
-| regulated | monolithic (truth) | 50.0 kPa | 32.9 deg | 23.0 mm | 1.21 N | (truth) | — | 135 s |
-| regulated | partitioned two-way | 50.0 kPa | 32.9 deg | 23.0 mm | 1.21 N | 0.42 mm | 32.5 | 2819 s |
-| regulated | one-way | 50.0 kPa | 4.9 deg | 6.5 mm | 0 | 21.0 mm | 1 | 192 s |
+| Supply | Coupling | Pressure | Bend | Tip | Grip force | Shape error | Coupling its |
+|---|---|---|---|---|---|---|---|
+| metered charge | monolithic (truth) | 44.7 kPa | 30.7 deg | 22.2 mm | 1.00 N | (truth) | — |
+| metered charge | partitioned two-way | 44.7 kPa | 30.7 deg | 22.2 mm | 1.00 N | 0.39 mm | 24.8 |
+| metered charge | one-way | 50.0 kPa | 4.9 deg | 6.5 mm | 0 | 20.0 mm | 1 |
+| regulated | monolithic (truth) | 50.0 kPa | 32.9 deg | 23.0 mm | 1.21 N | (truth) | — |
+| regulated | partitioned two-way | 50.0 kPa | 32.9 deg | 23.0 mm | 1.21 N | 0.42 mm | 32.5 |
+| regulated | one-way | 50.0 kPa | 4.9 deg | 6.5 mm | 0 | 21.0 mm | 1 |
 
 - One-way coupling keeps the pressure on the undeformed surface, so it misses the follower
   load that curls the finger: 5 degrees instead of 31, and the finger never reaches the
@@ -268,7 +257,7 @@ chamber, object radius 15 mm, 4 load steps. Truth = Newton on the monolithic gas
   converges slowly, about 0.8 per coupling iteration with Aitken relaxation, and costs 7 to
   21 times the monolithic solve. A closed chamber is the known weak case of partitioned
   coupling; when the fluid is a lumped gas, put it in the energy.
-- **The learned solver is not usable here.** The #139 checkpoint bends the finger 0.2 to
+- **The learned solver is not usable here.** It bends the finger 0.2 to
   1 degree in one solve (residual ratio 0.7 to 0.9) and reaches 22 to 24 degrees after 60
   coupling iterations without converging (shape error 10 mm, no contact). The gripper needs
   its own training run (`configs/gripper.yaml`).
