@@ -193,10 +193,13 @@ def run(
         ratios = sorted(counts["learned_ratios"])
         out["learned_residual_ratio_median"] = ratios[len(ratios) // 2] if ratios else math.nan
     if structure == "krylov":
-        stats = counts["inner"]
+        stuck = [r for r in counts["inner"] if "finished_direct" in r]
+        stats = [r for r in counts["inner"] if "finished_direct" not in r]
         out["structural_solves"] = counts["solves"]
         # a direction the Newton rejects is replaced by its direct solve: that is the fallback
-        out["structural_fallbacks"] = sum(bool(r.get("inner_rejected")) for r in stats)
+        # directions the Newton rejected, and steps that got stuck: the direct solve took over
+        out["structural_fallbacks"] = len(stuck) + sum(bool(r.get("inner_rejected")) for r in stats)
+        out["unconverged_steps"] = sum(bool(r["unconverged"]) for r in stuck)
         out["newton_iterations"] = len(stats)
         out["pcg_iterations"] = sum(int(r.get("pcg_iterations") or 0) for r in stats)
         out["hessian_vector_products"] = sum(int(r.get("hvps") or 0) for r in stats)
